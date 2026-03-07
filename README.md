@@ -26,7 +26,7 @@ Before you begin, ensure you have the following installed on your system:
 
 2. **Create Environment Files:**
    ```bash
-   chmod -x generate-template-envs.sh
+   chmod +x generate-template-envs.sh
    ./generate-template-envs.sh
    ```
    
