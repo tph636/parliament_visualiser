@@ -50,7 +50,7 @@ Before you begin, ensure you have the following installed on your system:
    You can follow the initialization via logs:
 
    ```bash
-   docker logs <data_management container name>
+   docker logs parliament_visualiser_data_management_1 
    ```
 
 5. **Connect to the site**
@@ -66,16 +66,3 @@ Before you begin, ensure you have the following installed on your system:
    ```bash
    <site IP/domain>
    ```
-
-
-6. **Completely delete the containers and their volumes and networks**
-
-   ```bash
-   docker compose down --volumes --rmi all --remove-orphans
-   docker volume rm $(docker volume ls -q | grep '_postgres_data$')
-   ```
-
-   After build as normal
- 
- 
-
