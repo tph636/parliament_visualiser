@@ -1,5 +1,5 @@
 import './Seatingplan.css';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import Seat from '../Seat/Seat';
 import type { Member } from "../../types/Member";
 
@@ -61,6 +61,7 @@ type SeatingplanProps = {
 const Seatingplan = ({ members }: SeatingplanProps) => {
   const [hoveredSeat, setHoveredSeat] = useState<Member | null>(null);
   const [infoboxPosition, setInfoboxPosition] = useState({ top: 0, left: 0 });
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const ellipseArcLen = 15;
   const seatWidth = ellipseArcLen / 37;
@@ -125,9 +126,8 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
   const handleMouseEnter = (member: Member, event: React.MouseEvent<HTMLDivElement>) => {
     setHoveredSeat(member);
 
-    const container = document.querySelector('.seating-plan');
-    if (!container) return;
-    const containerRect = container.getBoundingClientRect();
+    if (!containerRef.current) return;
+    const containerRect = containerRef.current.getBoundingClientRect();
     const seatRect = (event.target as HTMLDivElement).getBoundingClientRect();
 
     setInfoboxPosition({
@@ -137,7 +137,7 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
   };
 
   return (
-    <div className="seating-plan">
+    <div className="seating-plan" ref={containerRef}>
       {precomputedLayout.map(({ member, style, type }) => (
         <Seat
           key={`seat-${member.seat_number}`}
