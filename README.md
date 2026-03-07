@@ -50,7 +50,7 @@ Before you begin, ensure you have the following installed on your system:
    You can follow the initialization via logs:
 
    ```bash
-   docker logs parliament_visualiser_data_management_1 
+   docker logs parliament_visualiser-data_management-1
    ```
 
 5. **Connect to the site**
