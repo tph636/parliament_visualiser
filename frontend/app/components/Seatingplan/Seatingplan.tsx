@@ -71,7 +71,7 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
   const gapWidth = seatWidth * 2;
   const margin = seatWidth * 0.2;
 
-  // 🧠 Precompute all seat layout and style props to ensure SSR/client consistency
+  // Precompute seat layout
   const precomputedLayout = useMemo(() => {
     let a = 3, b = 2.5;
     let seatIndex = -1;
@@ -128,7 +128,7 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
     return layout;
   }, [members]);
 
-  // 🖱️ Handle hover to display infobox over hovered seat
+  // Handle hover to display infobox over hovered seat
   const handleMouseEnter = (member: Member, event: React.MouseEvent<HTMLDivElement>) => {
     setHoveredSeat(member);
 
