@@ -3,14 +3,24 @@ import React, { useState, useMemo } from 'react';
 import Seat from '../Seat/Seat';
 import type { Member } from "../../types/Member";
 
+const PLAN = [
+  [1],
+  [5, 3, 3, 5],
+  [7, 4, 4, 7],
+  [8, 5, 5, 8],
+  [10, 6, 6, 10],
+  [8, 7, 7, 8],
+  [6, 8, 8, 7],
+  [4, 9, 9, 4],
+  [0, 9, 9, 0]
+];
+
 // Calculate the X/Y coordinates of a point on an ellipse given arc distance
 function ellipsePoint(a: number, b: number, arcLength: number) {
-  // Helper to calculate Euclidean distance between two points
   function distance(x1: number, y1: number, x2: number, y2: number) {
     return Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
   }
 
-  // X/Y positions on the ellipse using parametric equations
   function ellipseX(theta: number) {
     return a * Math.cos(theta);
   }
@@ -23,7 +33,6 @@ function ellipsePoint(a: number, b: number, arcLength: number) {
     return Math.atan2(b * Math.cos(theta), -a * Math.sin(theta));
   }
 
-  // Walk along the ellipse until desired arc length is reached
   let theta = Math.PI / 2;
   let length = 0;
   const step = 0.001;
@@ -53,31 +62,17 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
   const [hoveredSeat, setHoveredSeat] = useState<Member | null>(null);
   const [infoboxPosition, setInfoboxPosition] = useState({ top: 0, left: 0 });
 
-  // Configuration: Number of seats per row, split into sections (like real parliament seating)
-  const plan = [
-    [1],
-    [5, 3, 3, 5],
-    [7, 4, 4, 7],
-    [8, 5, 5, 8],
-    [10, 6, 6, 10],
-    [8, 7, 7, 8],
-    [6, 8, 8, 7],
-    [4, 9, 9, 4],
-    [0, 9, 9, 0]
-  ];
-
   const ellipseArcLen = 15;
   const seatWidth = ellipseArcLen / 37;
   const gapWidth = seatWidth * 2;
   const margin = seatWidth * 0.2;
 
-  // Precompute seat layout
   const precomputedLayout = useMemo(() => {
     let a = 3, b = 2.5;
     let seatIndex = -1;
     const layout: { member: Member; style: React.CSSProperties; type: string }[] = [];
 
-    plan.forEach((row, rowIndex) => {
+    PLAN.forEach((row, rowIndex) => {
       const seatsInRow = row.reduce((sum, n) => sum + n, 0);
       seatIndex += seatsInRow;
       let currentSeatIndex = seatIndex;
@@ -119,7 +114,6 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
         }
       }
 
-      // Expand ellipse for next row (to simulate visual depth)
       const oldb = b;
       b += seatWidth + gapWidth / 2;
       a = a * b / oldb;
@@ -128,7 +122,6 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
     return layout;
   }, [members]);
 
-  // Handle hover to display infobox over hovered seat
   const handleMouseEnter = (member: Member, event: React.MouseEvent<HTMLDivElement>) => {
     setHoveredSeat(member);
 
@@ -145,7 +138,6 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
 
   return (
     <div className="seating-plan">
-      {/* Render precomputed seat layout */}
       {precomputedLayout.map(({ member, style, type }) => (
         <Seat
           key={`seat-${member.seat_number}`}
@@ -157,7 +149,6 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
         />
       ))}
 
-      {/* Tooltip-style infobox when a seat is hovered */}
       {hoveredSeat && (
         <div
           className="infobox"
