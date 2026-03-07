@@ -35,7 +35,7 @@ export default function Index(): JSX.Element {
           </i>
           <p>
             Tutki kansanedustajien välihuutoja, puheenvuoroja ja taustoja kaudella 2025. Sivustolta löydät myös tietoa edustajien saamista lahjoituksista ja muista taustatiedoista.
-            Selaa, etsi ja löydä, mitä kansanedustajat ovat todella sanoneet?
+            Selaa vuoden 2025 tietoja yli 11855 puheesta ja 3112 välihuudosta.
           </p>
           <p>
             Sivuston tiedot ovat peräisin Eduskunnan avoimesta tietokannasta sekä Eduskunnan pöytäkirjoista ja voi sisältää virheitä.
