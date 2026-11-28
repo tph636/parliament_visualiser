@@ -125,6 +125,26 @@ describe("/api/speeches", () => {
         expect(formattedDate).toMatch(/^\d{2}\.\d{2}\.\d{4}$/);
       }
     });
+
+    it("should include the valihuudot shouted over the speech", async () => {
+      const response = await supertest(app).get("/api/speeches?q=sosiaaliturva");
+      expect(response.statusCode).toBe(200);
+      expect(response.body.results.length).toBe(1);
+
+      const speech = response.body.results[0];
+      // Mikko Laine's speech was interrupted by Anna Korhonen
+      expect(speech.firstname).toBe("Mikko");
+      expect(speech.valihuudot).toEqual([
+        { firstname: "Anna", lastname: "Korhonen", valihuuto: "Hyvä idea!" }
+      ]);
+    });
+
+    it("should return an empty valihuudot array for speeches without any", async () => {
+      const response = await supertest(app).get("/api/speeches?q=talouspolitiikka");
+      expect(response.statusCode).toBe(200);
+      expect(response.body.results.length).toBe(1);
+      expect(response.body.results[0].valihuudot).toEqual([]);
+    });
   });
 
   describe("GET /api/speeches/:hetekaId", () => {
@@ -193,6 +213,18 @@ describe("/api/speeches", () => {
       
       // Anna Korhonen has 2 speeches, one contains "vakava"
       expect(parseInt(response.body.total, 10)).toBeGreaterThanOrEqual(1);
+    });
+
+    it("should include the valihuudot shouted over the member's speech", async () => {
+      const response = await supertest(app).get("/api/speeches/1?q=ilmastonmuutos");
+      expect(response.statusCode).toBe(200);
+      expect(response.body.results.length).toBe(1);
+
+      const speech = response.body.results[0];
+      // Anna's speech was interrupted by Mikko Laine
+      expect(speech.valihuudot).toEqual([
+        { firstname: "Mikko", lastname: "Laine", valihuuto: "Epärealistista!" }
+      ]);
     });
 
     it("should return results ordered by date DESC and rank DESC for member", async () => {

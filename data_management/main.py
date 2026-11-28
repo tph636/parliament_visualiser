@@ -48,6 +48,10 @@ def main():
     parser_update_speeches = subparsers.add_parser('update_speeches', help='Update speeches data')
     parser_update_speeches.set_defaults(func='db_ops.update_speeches.main')
 
+    # Subcommand for linking valihuudot to the speeches they interrupted
+    parser_update_valihuuto_links = subparsers.add_parser('update_valihuuto_links', help='Link valihuudot to the speeches they were shouted over')
+    parser_update_valihuuto_links.set_defaults(func='db_ops.update_valihuuto_links.main')
+
     # Parse and execute
     args = parser.parse_args()
 

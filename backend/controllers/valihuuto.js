@@ -11,7 +11,10 @@ valihuutoRouter.get('/:person_id/:page', async (request, response) => {
   try {
     const government = await resolveGovernment(request.query.government);
 
-    // Page and total count are independent — fetch them in parallel
+    // Page and total count are independent — fetch them in parallel. Each
+    // row carries the speech the välihuuto interrupted (speech_id is filled
+    // in by the data pipeline's linking step; it is NULL when the huuto was
+    // shouted outside any speech).
     const [valihuudot, countResult] = await Promise.all([
       fetchAll(`
         SELECT
@@ -20,7 +23,12 @@ valihuutoRouter.get('/:person_id/:page', async (request, response) => {
           v.valihuuto,
           v.ptk_num,
           v.date,
-          v.huuto_num
+          v.huuto_num,
+          v.speech_id,
+          s.firstname AS speech_firstname,
+          s.lastname AS speech_lastname,
+          s.content AS speech_content,
+          TO_CHAR(s.date, 'DD.MM.YYYY') AS speech_date_formatted
         FROM
           valihuudot v
         INNER JOIN
@@ -30,6 +38,8 @@ valihuutoRouter.get('/:person_id/:page', async (request, response) => {
           AND gm.person_id = $1
           AND gm.firstname = v.firstname
           AND gm.lastname = v.lastname
+        LEFT JOIN speeches s
+          ON s.id = v.speech_id
         WHERE
           v.government_id = $2
         ORDER BY

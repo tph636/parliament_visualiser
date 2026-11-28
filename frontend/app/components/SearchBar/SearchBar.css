@@ -68,6 +68,35 @@
   margin-bottom: 6px;
 }
 
+/* Välihuudot shouted over the speech, as recorded in the minutes */
+.speech-valihuudot {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: #f4f1fb;
+  border: 1px solid #ece8f6;
+  border-radius: 6px;
+}
+
+.speech-valihuudot__title {
+  margin: 0 0 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7c6fb0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.speech-valihuudot ul {
+  margin: 0;
+  padding-left: 1em;
+}
+
+.speech-valihuudot li {
+  font-size: 14px;
+  font-style: italic;
+  color: #555;
+}
+
 .pagination {
   display: flex;
   list-style: none;

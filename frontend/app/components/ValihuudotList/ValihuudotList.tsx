@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import ReactPaginate from "react-paginate";
 import { useSearchParams } from "react-router";
 import "./ValihuudotList.css";
@@ -8,6 +8,13 @@ type ValihuutoEntry = {
   date: string;
   valihuuto: string;
   ptk_num: string;
+  // The speech this välihuuto interrupted, when the data pipeline managed
+  // to link the two (null when it was shouted outside any speech).
+  speech_id: number | null;
+  speech_firstname: string | null;
+  speech_lastname: string | null;
+  speech_content: string | null;
+  speech_date_formatted: string | null;
 };
 
 type ValihuudotListProps = {
@@ -20,6 +27,10 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
   const [loading, setLoading] = useState<boolean>(false);
   const [pageCount, setPageCount] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState<number>(0);
+
+  // The speech shown while hovering a row, positioned relative to the list
+  const [hovered, setHovered] = useState<{ entry: ValihuutoEntry; top: number; left: number } | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const itemsPerPage = 10;
 
@@ -52,10 +63,23 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
   const handlePageClick = ({ selected }) => {
     setCurrentPage(selected);
   };
-  
+
+  const showSpeechTooltip = (entry: ValihuutoEntry, event: React.MouseEvent<HTMLTableRowElement>) => {
+    if (!entry.speech_id || !containerRef.current) return;
+
+    const containerRect = containerRef.current.getBoundingClientRect();
+    const rowRect = event.currentTarget.getBoundingClientRect();
+
+    setHovered({
+      entry,
+      top: rowRect.bottom - containerRect.top + 8,
+      left: rowRect.left - containerRect.left + rowRect.width / 2
+    });
+  };
+
   return (
-    
-    <div className="valihuudot-container">
+
+    <div className="valihuudot-container" ref={containerRef}>
       <table className="valihuudot-table">
         <thead>
           <tr>
@@ -79,7 +103,12 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
           ) : (
             <>
               {valihuudot.map((entry, index) => (
-                <tr key={index}>
+                <tr
+                  key={index}
+                  onMouseEnter={(e) => showSpeechTooltip(entry, e)}
+                  onMouseLeave={() => setHovered(null)}
+                  className={entry.speech_id ? "linked-row" : undefined}
+                >
                   <td>{entry.date.split("T")[0]}</td>
                   <td>{entry.valihuuto}</td>
                   <td>{entry.ptk_num}</td>
@@ -94,6 +123,27 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
           )}
         </tbody>
       </table>
+
+      {hovered && (
+        <div
+          className="speech-tooltip"
+          style={{
+            top: `${hovered.top}px`,
+            left: `${hovered.left}px`
+          }}
+        >
+          <p className="speech-tooltip__title">Keskeytetty puheenvuoro</p>
+          <p className="speech-tooltip__speaker">
+            {hovered.entry.speech_firstname} {hovered.entry.speech_lastname}
+            {" · "}
+            {hovered.entry.speech_date_formatted}
+          </p>
+          <div className="speech-tooltip__content">
+            {hovered.entry.speech_content}
+          </div>
+        </div>
+      )}
+
       {pageCount > 1 && (
         <ReactPaginate
           previousLabel={"⬅"}

@@ -23,6 +23,7 @@ update_step update_seating_plan
 update_step update_new_members
 update_step update_valihuudot
 update_step update_speeches
+update_step update_valihuuto_links
 update_step update_government_members
 update_step download_images
 

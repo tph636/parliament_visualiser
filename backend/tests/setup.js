@@ -71,6 +71,8 @@ async function createValihuudotTable(client) {
       date DATE NOT NULL,
       huuto_num SMALLINT NOT NULL,
       government_id INTEGER REFERENCES governments(id),
+      speech_id INTEGER,
+      doc_position INTEGER,
       PRIMARY KEY (firstname, lastname, valihuuto, date, huuto_num)
     );
   `;
@@ -240,21 +242,24 @@ async function populateMembers(client) {
 
 async function populateValihuudot(client) {
   // Current government (id 2) holds the base data; the marin government
-  // (id 1) has its own rows for the government filtering tests.
+  // (id 1) has its own rows for the government filtering tests. speech_id
+  // points at the speech the huuto interrupted (speeches are inserted with
+  // serial ids 1-5, in the order of populateSpeeches); it is NULL when the
+  // huuto was not linked to any speech.
   const huudot = [
-    { firstname: 'Anna', lastname: 'Korhonen', valihuuto: 'Hyvä idea!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 1, government_id: 2 },
-    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Epärealistista!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 2, government_id: 2 },
-    { firstname: 'Jari', lastname: 'Virtanen', valihuuto: 'Kannatetaan!', ptk_num: 13, ptk_year: 2024, date: '2024-06-02', huuto_num: 1, government_id: 2 },
-    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Riittää jo!', ptk_num: 7, ptk_year: 2021, date: '2021-03-03', huuto_num: 1, government_id: 1 }
+    { firstname: 'Anna', lastname: 'Korhonen', valihuuto: 'Hyvä idea!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 1, government_id: 2, speech_id: 2, doc_position: 100 },
+    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Epärealistista!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 1, government_id: 2, speech_id: 1, doc_position: 50 },
+    { firstname: 'Jari', lastname: 'Virtanen', valihuuto: 'Kannatetaan!', ptk_num: 13, ptk_year: 2024, date: '2024-06-02', huuto_num: 1, government_id: 2, speech_id: 4, doc_position: 70 },
+    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Riittää jo!', ptk_num: 7, ptk_year: 2021, date: '2021-03-03', huuto_num: 1, government_id: 1, speech_id: null, doc_position: null }
   ];
 
   for (const huuto of huudot) {
     await client.query(`
       INSERT INTO valihuudot (
         firstname, lastname, valihuuto,
-        ptk_num, ptk_year, date, huuto_num, government_id
+        ptk_num, ptk_year, date, huuto_num, government_id, speech_id, doc_position
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
       ON CONFLICT DO NOTHING
     `, [
       huuto.firstname,
@@ -264,7 +269,9 @@ async function populateValihuudot(client) {
       huuto.ptk_year,
       huuto.date,
       huuto.huuto_num,
-      huuto.government_id
+      huuto.government_id,
+      huuto.speech_id,
+      huuto.doc_position
     ]);
   }
 }

@@ -96,6 +96,18 @@ const SearchBar = ({ personId }: SearchBarProps) => {
             </h3>
             <p className="speech-date">{speech.formatted_date}</p>
             <p>{speech.content}</p>
+            {speech.valihuudot?.length > 0 && (
+              <div className="speech-valihuudot">
+                <p className="speech-valihuudot__title">Välihuudot puheenvuoron aikana</p>
+                <ul>
+                  {speech.valihuudot.map((valihuuto, index) => (
+                    <li key={index}>
+                      [{valihuuto.firstname} {valihuuto.lastname}: {valihuuto.valihuuto}]
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <hr />
           </div>
         ))}

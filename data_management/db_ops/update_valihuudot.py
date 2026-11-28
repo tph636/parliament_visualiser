@@ -40,6 +40,9 @@ def create_valihuudot_table(cursor):
     )
     cursor.execute("ALTER TABLE valihuudot ADD COLUMN IF NOT EXISTS ptk_year SMALLINT")
     cursor.execute("ALTER TABLE valihuudot ADD COLUMN IF NOT EXISTS government_id INTEGER")
+    # Filled in by update_valihuuto_links once the document's speeches exist
+    cursor.execute("ALTER TABLE valihuudot ADD COLUMN IF NOT EXISTS speech_id INTEGER")
+    cursor.execute("ALTER TABLE valihuudot ADD COLUMN IF NOT EXISTS doc_position INTEGER")
 
 
 def main(args=None):

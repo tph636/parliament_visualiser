@@ -2,6 +2,41 @@ const speechRouter = require('express').Router();
 const { fetchAll, fetchFirst } = require('../utils/dbUtils');
 const { resolveGovernment } = require('../utils/governments');
 
+// Attaches to every speech the välihuudot shouted over it (filled in by the
+// data pipeline's linking step), in document order.
+async function attachValihuudot(speeches) {
+  if (speeches.length === 0) {
+    return speeches;
+  }
+
+  const rows = await fetchAll(
+    `
+    SELECT speech_id, firstname, lastname, valihuuto
+    FROM valihuudot
+    WHERE speech_id = ANY($1)
+    ORDER BY doc_position
+    `,
+    [speeches.map(speech => speech.id)]
+  );
+
+  const valihuudotBySpeech = new Map();
+  for (const row of rows) {
+    if (!valihuudotBySpeech.has(row.speech_id)) {
+      valihuudotBySpeech.set(row.speech_id, []);
+    }
+    valihuudotBySpeech.get(row.speech_id).push({
+      firstname: row.firstname,
+      lastname: row.lastname,
+      valihuuto: row.valihuuto
+    });
+  }
+
+  return speeches.map(speech => ({
+    ...speech,
+    valihuudot: valihuudotBySpeech.get(speech.id) || []
+  }));
+}
+
 // Search speeches within one government (?government=slug, default current)
 speechRouter.get('', async (request, response) => {
   const { q, page = 1 } = request.query;
@@ -56,7 +91,7 @@ speechRouter.get('', async (request, response) => {
       page: pageNumber,
       limit,
       total,
-      results: speeches
+      results: await attachValihuudot(speeches)
     });
   } catch (err) {
     if (err.status === 404) {
@@ -137,7 +172,7 @@ speechRouter.get('/:hetekaId', async (request, response) => {
       page: pageNumber,
       limit,
       total,
-      results: speeches
+      results: await attachValihuudot(speeches)
     });
   } catch (err) {
     if (err.status === 404) {

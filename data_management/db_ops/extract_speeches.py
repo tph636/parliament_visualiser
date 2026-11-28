@@ -1,13 +1,18 @@
-import fitz
 import re
 
+from db_ops.documents import document_full_text
+
 class Speech:
-    def __init__(self, timestamp, firstname, lastname, content, date):
+    def __init__(self, timestamp, firstname, lastname, content, date, start=None, end=None):
         self.timestamp = timestamp
         self.firstname = firstname
         self.lastname = lastname
         self.content = content
         self.date = date
+        # Character span of the speech in the document's full text, used to
+        # link välihuudot (bracketed remarks) to the speech they interrupted.
+        self.start = start
+        self.end = end
 
     def __repr__(self):
         return f"[{self.date} {self.timestamp}] {self.firstname} {self.lastname}: {self.content[:60]}..."
@@ -22,37 +27,8 @@ def clean_speech_content(content):
     return ' '.join(content.split())
 
 
-def clean_page_text(text):
-    """Strip page furniture (running header and page number) from one page's text."""
-    # Header line, possibly line-wrapped: "Pöytäkirja PTK 30/2025 vp"
-    text = re.sub(r'Pöytäkirja\s*\n?\s*PTK \d{1,3}/\d{4} vp', ' ', text)
-    # Standalone page-number lines (liite numbers like "5.1" keep their dot)
-    text = re.sub(r'^\s*\d{1,4}\s*$', ' ', text, flags=re.MULTILINE)
-    return text
-
-
-def extract_speeches(file_path):
-    doc = fitz.open(file_path)
-
-    # Detect date (same logic as välihuudot)
-    date_pattern = re.compile(r'\b(\d{1,2}\.\d{1,2}\.\d{4})\b')
-    first_date = None
-
-    full_text = ""
-
-    for page in doc:
-        text = clean_page_text(page.get_text())
-        full_text += text
-
-        if first_date is None:
-            m = date_pattern.search(text)
-            if m:
-                first_date = m.group(1)
-
-
-    # Fix hyphenated words globally
-    full_text = re.sub(r'(\w+)-\s+(\w+)', r'\1\2', full_text)
-
+def parse_speeches(full_text, first_date):
+    """Extract speeches from document text, recording each speech's span."""
     # Speech pattern
     speech_pattern = re.compile(
         r'(\d{1,2}\.\d{1,2})\s+([^\n:]+):\s*(.*?)(?=\n\d{1,2}\.\d{1,2}|\n(?:Yleiskeskustelu|Keskustelu) päättyi|\n(?:Ensimmäinen|Toinen) varapuhemies|\nPuhemies)',
@@ -64,7 +40,6 @@ def extract_speeches(file_path):
     for match in speech_pattern.finditer(full_text):
         timestamp = match.group(1)
 
-        speaker = match.group(2).strip()
         speaker = match.group(2).strip()
 
         # 1) Remove parentheses like "(vastauspuheenvuoro)"
@@ -91,15 +66,22 @@ def extract_speeches(file_path):
         content = match.group(3).strip()
         content = ' '.join(content.split())
         content = clean_speech_content(content)
-        
+
         speeches.append(
             Speech(
                 timestamp=timestamp,
                 firstname=firstname,
                 lastname=lastname,
                 content=content,
-                date=first_date
+                date=first_date,
+                start=match.start(),
+                end=match.end()
             )
         )
 
     return speeches
+
+
+def extract_speeches(file_path):
+    full_text, first_date = document_full_text(file_path)
+    return parse_speeches(full_text, first_date)

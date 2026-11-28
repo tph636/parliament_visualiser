@@ -50,6 +50,14 @@ Europe/Helsinki. Never make scripts non-idempotent — they run daily.
   bounded pool (`download_documents.py`). Images are fetched with a short delay.
 - Documents already on disk are never re-downloaded; documents already in
   `processed_documents` are never re-parsed.
+- **Välihuudot are linked to speeches** by `python main.py update_valihuuto_links`
+  (runs after `update_speeches` in the init and the daily cron): PTK minutes
+  record interjections as bracketed remarks inline in the speech they
+  interrupted, and the link is recovered from the bracket's character position
+  in the document text. The step re-verifies the extracted speeches against
+  the database, then replaces the document's `valihuudot` rows with ones
+  carrying `speech_id` (and `doc_position`, the order within the speech);
+  `speech_id` is NULL for huudot shouted outside any speech.
 - The Eduskunta tables API returns columns in varying order — always resolve
   indexes via `columnNames`, never hard-code them.
 - The legacy `avoindata.eduskunta.fi` API is expected to be shut down around the

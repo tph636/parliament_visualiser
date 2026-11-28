@@ -50,6 +50,7 @@ if [ "$NEED_INIT" = "1" ]; then
     update_step update_member_of_parliament
     update_step update_valihuudot
     update_step update_speeches
+    update_step update_valihuuto_links
     update_step update_government_members
     update_step download_images
 

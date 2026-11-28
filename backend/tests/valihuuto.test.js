@@ -159,5 +159,30 @@ describe("/api/valihuudot/:person_id/:page", () => {
       expect(response.statusCode).toBe(200);
       expect(response.body.results.length).toBeLessThanOrEqual(10);
     });
+
+    it("should include the speech the valihuuto interrupted", async () => {
+      const response = await supertest(app).get("/api/valihuudot/1/1");
+      expect(response.statusCode).toBe(200);
+      expect(response.body.results.length).toBe(1);
+
+      const entry = response.body.results[0];
+      // Anna's huuto was shouted over Mikko Laine's speech
+      expect(entry.speech_id).toBe(2);
+      expect(entry.speech_firstname).toBe("Mikko");
+      expect(entry.speech_lastname).toBe("Laine");
+      expect(entry.speech_date_formatted).toBe("01.05.2024");
+      expect(entry.speech_content).toContain("Sosiaaliturvaa");
+    });
+
+    it("should return null speech fields for valihuudot not linked to a speech", async () => {
+      const response = await supertest(app).get("/api/valihuudot/2/1?government=marin");
+      expect(response.statusCode).toBe(200);
+      expect(response.body.results.length).toBe(1);
+
+      const entry = response.body.results[0];
+      expect(entry.valihuuto).toBe("Riittää jo!");
+      expect(entry.speech_id).toBeNull();
+      expect(entry.speech_content).toBeNull();
+    });
   });
 });

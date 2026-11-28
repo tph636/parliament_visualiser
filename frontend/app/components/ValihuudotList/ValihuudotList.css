@@ -5,7 +5,50 @@
   line-height: 1.6;
   padding: 30px;
   box-sizing: border-box;
+  /* Anchor for the speech tooltip */
+  position: relative;
+}
 
+/* Rows with a linked speech show it on hover */
+.valihuudot-table tbody tr.linked-row {
+  cursor: help;
+}
+
+/* The speech the hovered välihuuto interrupted */
+.speech-tooltip {
+  position: absolute;
+  z-index: 10;
+  transform: translateX(-50%);
+  width: min(480px, 90%);
+  background-color: white;
+  border: 1.5px solid #ece8f6;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(55,49,81,0.15);
+  padding: 14px 18px;
+  box-sizing: border-box;
+}
+
+.speech-tooltip__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7c6fb0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.speech-tooltip__speaker {
+  margin: 4px 0 8px 0;
+  font-weight: 600;
+  color: #373151;
+}
+
+.speech-tooltip__content {
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 14px;
+  color: #444;
+  white-space: pre-line;
 }
 
 .pagination {
