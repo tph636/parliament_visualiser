@@ -9,24 +9,22 @@
   align-items: stretch;
 }
 
-.party-matrix-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.5rem;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .party-matrix-title {
   font-size: 1.6rem;
   font-weight: 600;
   color: #333;
+  margin-bottom: 0.6rem;
 }
 
-/* Same toggle style as the other charts on the page */
+/* Mode buttons sit below the title */
 .party-matrix-toggle {
-  padding: 0.5rem 1rem;
+  display: flex;
+  gap: 6px;
+  margin-bottom: 0.8rem;
+}
+
+.party-matrix-toggle button {
+  padding: 0.5rem 0.9rem;
   background: #eee;
   border: none;
   border-radius: 6px;
@@ -35,8 +33,13 @@
   transition: background 0.2s ease;
 }
 
-.party-matrix-toggle:hover {
+.party-matrix-toggle button:hover {
   background: #ddd;
+}
+
+.party-matrix-toggle button.active {
+  background: #2e2e2e;
+  color: white;
 }
 
 .party-matrix-canvas {

@@ -187,23 +187,24 @@ export default function PartyValihuutoMatrix({
 
   return (
     <div className="party-matrix-container">
-      <div className="party-matrix-header">
-        <h2 className="party-matrix-title">Kuka huutaa kenen puheenvuorojen yli?</h2>
+      <h2 className="party-matrix-title">Kuka huutaa kenen puheenvuorojen yli?</h2>
 
-        <button
-          className="party-matrix-toggle"
-          onClick={() =>
-            setMode((prev) =>
-              prev === "total" ? "per-member" : prev === "per-member" ? "rate" : "total"
-            )
-          }
-        >
-          {mode === "total"
-            ? "Näytä välihuudot / jäsen"
-            : mode === "per-member"
-              ? "Näytä välihuudot / jäsen-puheenvuoro"
-              : "Näytä välihuudot yhteensä"}
-        </button>
+      <div className="party-matrix-toggle" role="group" aria-label="Näytettävä arvo">
+        {(
+          [
+            ["total", "Yhteensä"],
+            ["per-member", "Per jäsen"],
+            ["rate", "Suhteutettu"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            className={mode === value ? "active" : ""}
+            onClick={() => setMode(value)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       <div className="party-matrix-canvas">
