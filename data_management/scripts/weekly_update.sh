@@ -13,5 +13,6 @@ echo "=== Weekly update started: $(date -Is) ==="
 
 python main.py update_governments
 python main.py update_member_of_parliament
+python main.py update_seating_plan
 
 echo "=== Weekly update finished: $(date -Is) ==="

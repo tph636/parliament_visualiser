@@ -33,6 +33,8 @@ services:
       - ./env/datamanagement.dev.env
     volumes:
       - ./shared_assets:/app/assets
+      # Hand-maintained seating plans: editable on the host, no rebuild needed
+      - ./data_management/seating_plans:/app/seating_plans
     networks:
       - app-network
     depends_on:

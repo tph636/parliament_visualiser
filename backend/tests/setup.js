@@ -339,17 +339,63 @@ async function populateSpeeches(client) {
   }
 }
 
+async function createSeatingPlanSeatsTable(client) {
+  const sql = `
+    CREATE TABLE IF NOT EXISTS seating_plan_seats (
+      government_id INTEGER NOT NULL REFERENCES governments(id) ON DELETE CASCADE,
+      row_number SMALLINT NOT NULL,
+      seat_in_row SMALLINT NOT NULL,
+      party TEXT,
+      party_color TEXT,
+      PRIMARY KEY (government_id, row_number, seat_in_row)
+    );
+  `;
+  await client.query(sql);
+}
+
+async function populateSeatingPlanSeats(client) {
+  // A tiny excerpt of a hand-maintained seat grid: speaker plus two
+  // occupied seats and one empty seat for each government.
+  const seats = [
+    { governmentId: 1, row: 1, seat: 1, party: 'puh', color: null },
+    { governmentId: 1, row: 2, seat: 1, party: 'sd', color: 'red' },
+    { governmentId: 1, row: 2, seat: 2, party: 'sd', color: 'red' },
+    { governmentId: 1, row: 2, seat: 3, party: null, color: null },
+    { governmentId: 2, row: 1, seat: 1, party: 'puh', color: null },
+    { governmentId: 2, row: 3, seat: 1, party: 'kok', color: 'blue' },
+    { governmentId: 2, row: 3, seat: 2, party: 'ps', color: 'cyan' },
+    { governmentId: 2, row: 3, seat: 3, party: null, color: null }
+  ];
+
+  for (const seat of seats) {
+    await client.query(`
+      INSERT INTO seating_plan_seats (
+        government_id, row_number, seat_in_row, party, party_color
+      )
+      VALUES ($1, $2, $3, $4, $5)
+    `, [
+      seat.governmentId,
+      seat.row,
+      seat.seat,
+      seat.party,
+      seat.color
+    ]);
+  }
+}
+
 async function setup(client) {
   await createGovernmentsTable(client);
   await createGovernmentMembersTable(client);
   await createMemberTable(client);
   await createValihuudotTable(client);
   await createSpeechesTable(client);
+  await createSeatingPlanSeatsTable(client);
   await populateGovernments(client);
   await populateGovernmentMembers(client);
   await populateMembers(client);
   await populateValihuudot(client);
   await populateSpeeches(client);
+  await populateSeatingPlanSeats(client);
 }
 
 module.exports = { setup };

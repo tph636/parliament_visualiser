@@ -13,6 +13,7 @@ echo "=== Daily update started: $(date -Is) ==="
 
 python main.py download_documents
 python main.py update_seating_of_parliament
+python main.py update_seating_plan
 python main.py update_new_members
 python main.py update_valihuudot
 python main.py update_speeches

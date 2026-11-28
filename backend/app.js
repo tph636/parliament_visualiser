@@ -25,12 +25,14 @@ const valihuutoRouter = require('./controllers/valihuuto');
 const partyRouter = require('./controllers/party');
 const speechRouter = require('./controllers/speech');
 const governmentRouter = require('./controllers/government');
+const seatingPlanRouter = require('./controllers/seatingplan');
 
 app.use('/api/member_of_parliament', memberOfParliamentRouter);
 app.use('/api/valihuudot', valihuutoRouter);
 app.use('/api/party', partyRouter);
 app.use('/api/speeches', speechRouter);
 app.use('/api/governments', governmentRouter);
+app.use('/api/seatingplan', seatingPlanRouter);
 
 app.use(middleware.unknownEndPoint);
 app.use(middleware.errorHandler);

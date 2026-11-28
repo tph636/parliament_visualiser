@@ -64,9 +64,9 @@ Europe/Helsinki. Never make scripts non-idempotent — they run daily.
 
 Governments and their official term dates are configured in
 `data_management/db_ops/governments.py` (`GOVERNMENTS`). Adding a government
-there automatically extends document downloads, rosters and rosters' counts;
-no schema changes needed. Term intervals are half-open `[start, end)`; the
-sitting government has `end_date: None`.
+there automatically extends document downloads and rosters; you must also add
+a seating plan file for it (below). Term intervals are half-open `[start, end)`;
+the sitting government has `end_date: None`.
 
 Key tables:
 - `governments` — the configured list
@@ -74,16 +74,21 @@ Key tables:
 - `government_members` — roster per government, including precomputed
   `valihuuto_count` / `speech_count` (the member endpoints read these directly;
   keep them precomputed, do not aggregate 85k speeches per request) and
-  `present_at_start` (in parliament when the government took office — this is
-  what the seating plan's party composition uses; it sums to 200 per
-  government, while the roster also contains mid-term replacements)
+  `present_at_start` (in parliament when the government took office; sums to
+  200 per government, while the roster also contains mid-term replacements)
+- `seating_plan_seats` — the hand-maintained seating plans (see below)
 - `processed_documents` — incremental processing bookkeeping
 
-The seating plan is party-based for every government (including the sitting
-one): vertical party bands in chamber order, sized by the `present_at_start`
-composition, with no individual members on the plan. The plan is the speaker's
-(flipped) view: political left appears on the right side of the screen. Party
-order for the bands lives in `PARTY_ORDER` in `Seatingplan.tsx`.
+The seating plan is hand-maintained, per government: one seat-grid text file
+per government in `data_management/seating_plans/<slug>.txt`, shaped like the
+chamber on screen (speaker's view: political left appears on the right side of
+the screen; `-` marks an empty seat). The block structure is validated against
+`CHAMBER_ROWS` in `db_ops/update_seating_plan.py`, which mirrors `PLAN` in
+`Seatingplan.tsx` — keep the two in sync. `python main.py update_seating_plan`
+materializes the files into `seating_plan_seats` (run by entrypoint init and
+cron); the backend serves them at `/api/seatingplan` and the frontend renders
+them as-is with no per-party derivation. Editing a plan = edit the file and
+re-run the command (or wait for the daily cron).
 
 ## Government filtering
 

@@ -1,0 +1,9 @@
+puh
+ps ps ps kok kok | kok r kesk | kesk vihr vihr | sd sd sd vas vas
+ps ps ps ps ps kok kok | kok kd r kesk | kesk kesk vihr vihr | sd sd sd sd sd vas vas
+ps ps ps ps ps ps kok kok | kok kok kd r kesk | kesk kesk kesk kesk vihr | sd sd sd sd sd sd vas vas
+ps ps ps ps ps ps ps ps kok kok | kok kok kd r r kesk | kesk kesk kesk kesk vihr vihr | sd sd sd sd sd sd sd vas vas vas
+ps ps ps ps ps ps ps kok | kok kok kok kd kd r kesk | kesk kesk kesk kesk vihr vihr vihr | sd sd sd sd sd sd vas vas
+ps ps ps ps ps ps | kok kok kok kok kok r r kesk | kesk kesk kesk kesk vihr vihr vihr sd | sd sd sd sd vas vas vas
+ps ps ps vkk | kok kok kok kok kok kok r r kesk | kesk kesk kesk vihr vihr vihr sd sd sd | sd sd vas vas
+kok kok kok kok kok kok kok kok kok | liik kesk vihr vihr vihr vihr sd sd sd

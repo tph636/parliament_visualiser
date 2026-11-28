@@ -36,6 +36,10 @@ def main():
     parser_update_seating = subparsers.add_parser('update_seating_of_parliament', help='Update seating of parliament data')
     parser_update_seating.set_defaults(func='db_ops.update_seating_of_parliament.main')
 
+    # Subcommand for updating the manual seating plans
+    parser_update_seating_plan = subparsers.add_parser('update_seating_plan', help='Load manual seating plan files into the database')
+    parser_update_seating_plan.set_defaults(func='db_ops.update_seating_plan.main')
+
     # Subcommand for updating valihuudot
     parser_update_valihuudot = subparsers.add_parser('update_valihuudot', help='Update valihuudot data')
     parser_update_valihuudot.set_defaults(func='db_ops.update_valihuudot.main')

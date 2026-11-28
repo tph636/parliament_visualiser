@@ -12,17 +12,21 @@ export const loader = async ({ request }: { request: Request }) => {
   const membersResponse = await fetch(
     `${baseURL}/api/member_of_parliament${governmentQuery(request)}`
   );
+  const seatingResponse = await fetch(
+    `${baseURL}/api/seatingplan${governmentQuery(request)}`
+  );
 
   // Data may not be ready yet during the first initialization
   const members = membersResponse.ok ? await membersResponse.json() : [];
+  const seating = seatingResponse.ok ? await seatingResponse.json() : [];
 
-  return { members };
+  return { members, seating };
 };
 
 export default function Index() {
   useEffect(() => { document.title = "Kansanedustajat"; }, []);
 
-  const { members } = useLoaderData();
+  const { members, seating } = useLoaderData();
 
   const menuItems: MenuItem[] = [
     { name: "Etusivu", path: "/" },
@@ -41,7 +45,7 @@ export default function Index() {
       </div>
 
       <div className="main-content__content">
-        <Seatingplan members={members} />
+        <Seatingplan seats={seating} />
         <CardList members={members} />
       </div>
 

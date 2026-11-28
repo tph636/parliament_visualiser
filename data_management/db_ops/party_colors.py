@@ -11,6 +11,7 @@ PARTY_COLORS = {
     "ps": "cyan",
     "liik": "orange",
     "tv": "grey",
+    "vkk": "grey",
 }
 
 # Eduskuntaryhmä code -> party abbreviation used by the seating API.
@@ -27,6 +28,7 @@ GROUP_PARTY_CODES = {
     "ps01": "ps",
     "liik01": "liik",
     "pg61": "tv",
+    "at02": "vkk",
 }
 
 

@@ -40,6 +40,9 @@ if [ "$NEED_INIT" = "1" ]; then
     echo "Updating governments table..."
     python main.py update_governments
 
+    echo "Loading seating plans..."
+    python main.py update_seating_plan
+
     echo "Downloading parliamentary documents..."
     python main.py download_documents
 
