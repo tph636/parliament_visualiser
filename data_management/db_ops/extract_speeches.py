@@ -22,6 +22,15 @@ def clean_speech_content(content):
     return ' '.join(content.split())
 
 
+def clean_page_text(text):
+    """Strip page furniture (running header and page number) from one page's text."""
+    # Header line, possibly line-wrapped: "Pöytäkirja PTK 30/2025 vp"
+    text = re.sub(r'Pöytäkirja\s*\n?\s*PTK \d{1,3}/\d{4} vp', ' ', text)
+    # Standalone page-number lines (liite numbers like "5.1" keep their dot)
+    text = re.sub(r'^\s*\d{1,4}\s*$', ' ', text, flags=re.MULTILINE)
+    return text
+
+
 def extract_speeches(file_path):
     doc = fitz.open(file_path)
 
@@ -32,7 +41,7 @@ def extract_speeches(file_path):
     full_text = ""
 
     for page in doc:
-        text = page.get_text()
+        text = clean_page_text(page.get_text())
         full_text += text
 
         if first_date is None:
