@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import ReactPaginate from "react-paginate";
+import { useSearchParams } from "react-router";
 import "./ValihuudotList.css";
+import { governmentQueryFromParams } from "../../api";
 
 type ValihuutoEntry = {
   date: string;
@@ -13,6 +15,7 @@ type ValihuudotListProps = {
 };
 
 const ValihuudotList = ({ personId }: ValihuudotListProps) => {
+  const [searchParams] = useSearchParams();
   const [valihuudot, setValihuudot] = useState<ValihuutoEntry[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [pageCount, setPageCount] = useState<number>(0);
@@ -31,7 +34,9 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
       const baseURL = import.meta.env.VITE_BACKEND_API_URL;
       try {
         // Backend expects 1-based page
-        const response = await fetch(`${baseURL}/api/valihuudot/${personId}/${currentPage + 1}`);
+        const response = await fetch(
+          `${baseURL}/api/valihuudot/${personId}/${currentPage + 1}${governmentQueryFromParams(searchParams)}`
+        );
         const data = await response.json();
         setValihuudot(data.results || []);
         setPageCount(Math.ceil((data.total || 0) / itemsPerPage));
@@ -42,7 +47,7 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
       setLoading(false);
     };
     fetchValihuudot();
-  }, [personId, currentPage]);
+  }, [personId, currentPage, searchParams]);
 
   const handlePageClick = ({ selected }) => {
     setCurrentPage(selected);

@@ -1,15 +1,18 @@
 import { useLoaderData } from "react-router";
 import Menu from "../components/Menu/Menu";
+import GovernmentSelector from "../components/GovernmentSelector/GovernmentSelector";
 import PartyValihuutoChart from "../components/PartyValihuutoChart/PartyValihuutoChart";
 import PartySpeechChart from "../components/PartySpeechChart/PartySpeechChart";
 import { useEffect } from "react";
+import { governmentQuery } from "../api";
 
-export const loader = async () => {
+export const loader = async ({ request }: { request: Request }) => {
   const baseURL = process.env.INTERNAL_BACKEND_API_URL;
+  const query = governmentQuery(request);
 
   const [valihuudotRes, speechesRes] = await Promise.all([
-    fetch(`${baseURL}/api/party/valihuudot`),
-    fetch(`${baseURL}/api/party/speeches`)
+    fetch(`${baseURL}/api/party/valihuudot${query}`),
+    fetch(`${baseURL}/api/party/speeches${query}`)
   ]);
 
   if (!valihuudotRes.ok || !speechesRes.ok) {
@@ -43,6 +46,7 @@ export default function Index() {
     <div className="main-content">
       <div className="main-content__menu">
         <Menu items={menuItems} />
+        <GovernmentSelector />
       </div>
 
       <div className="main-content__content">

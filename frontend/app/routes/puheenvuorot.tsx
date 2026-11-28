@@ -1,4 +1,5 @@
 import Menu from "../components/Menu/Menu";
+import GovernmentSelector from "../components/GovernmentSelector/GovernmentSelector";
 import SearchBar from "../components/SearchBar/SearchBar";
 import { useEffect } from "react";
 
@@ -17,6 +18,7 @@ export default function Index(): JSX.Element {
     <div className="main-content">
       <div className="main-content__menu">
         <Menu items={menuItems} />
+        <GovernmentSelector />
       </div>
       <div className="main-content__content">
         <SearchBar />

@@ -1,7 +1,8 @@
 import React from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import "./Card.css";
 import type { Member } from "../../types/Member";
+import { withGovernmentSearch } from "../../api";
 
 
 // Props for Card component
@@ -10,21 +11,31 @@ type CardProps = {
 };
 
 export default function Card({ member }: CardProps): React.ReactElement {
+  const [searchParams] = useSearchParams();
+
   return (
     <Link
-      to={`/kansanedustaja/${member.person_id}`}
+      to={withGovernmentSearch(`/kansanedustaja/${member.person_id}`, searchParams)}
       className="card"
       state={{ member }}
     >
-      <img
-        loading="lazy"
-        src={`${import.meta.env.VITE_BACKEND_API_URL}/images/low-res/${member.image}`}
-        alt={`Edustajan ${member.firstname} ${member.lastname} kuva`}
-        className="card-image"
-        style={{
-          border: `4px solid ${member.party_color}`,
-        }}
-      />
+      {member.image ? (
+        <img
+          loading="lazy"
+          src={`${import.meta.env.VITE_BACKEND_API_URL}/images/low-res/${member.image}`}
+          alt={`Edustajan ${member.firstname} ${member.lastname} kuva`}
+          className="card-image"
+          style={{
+            border: `4px solid ${member.party_color}`,
+          }}
+        />
+      ) : (
+        <div
+          aria-label={`Edustajalla ${member.firstname} ${member.lastname} ei kuvaa`}
+          className="card-image card-image--placeholder"
+          style={{ border: `4px solid ${member.party_color}` }}
+        />
+      )}
       <div className="card-text">
         <h2>{member.firstname} {member.lastname}</h2>
         <p>{member.birth_year}</p>

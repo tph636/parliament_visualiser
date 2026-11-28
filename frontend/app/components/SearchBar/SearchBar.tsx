@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from "react";
 import ReactPaginate from "react-paginate";
+import { useSearchParams } from "react-router";
 import "./SearchBar.css";
+import { governmentQueryFromParams } from "../../api";
 
 type SearchBarProps = {
   personId?: number;
 };
 
 const SearchBar = ({ personId }: SearchBarProps) => {
+  const [searchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -29,11 +32,13 @@ const SearchBar = ({ personId }: SearchBarProps) => {
     try {
       const base = import.meta.env.VITE_BACKEND_API_URL;
 
+      const governmentQuery = governmentQueryFromParams(searchParams);
+      const joiner = governmentQuery ? "&" : "?";
       const url = personId
-        ? `${base}/api/speeches/${personId}?q=${encodeURIComponent(
+        ? `${base}/api/speeches/${personId}${governmentQuery}${joiner}q=${encodeURIComponent(
             query
           )}&page=${currentPage + 1}`
-        : `${base}/api/speeches?q=${encodeURIComponent(
+        : `${base}/api/speeches${governmentQuery}${joiner}q=${encodeURIComponent(
             query
           )}&page=${currentPage + 1}`;
 

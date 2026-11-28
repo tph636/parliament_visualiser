@@ -2,12 +2,16 @@ import { useLoaderData } from 'react-router';
 import Seatingplan from '../components/Seatingplan/Seatingplan';
 import CardList from '../components/CardList/CardList';
 import Menu from '../components/Menu/Menu';
+import GovernmentSelector from '../components/GovernmentSelector/GovernmentSelector';
 import { useEffect } from "react";
+import { governmentQuery } from "../api";
 
-export const loader = async () => {
+export const loader = async ({ request }: { request: Request }) => {
   const baseURL = process.env.INTERNAL_BACKEND_API_URL;
 
-  const membersResponse = await fetch(`${baseURL}/api/member_of_parliament`);
+  const membersResponse = await fetch(
+    `${baseURL}/api/member_of_parliament${governmentQuery(request)}`
+  );
 
   const members = await membersResponse.json();
 
@@ -38,6 +42,7 @@ export default function Index() {
       
       <div className="main-content__menu">
         <Menu items={menuItems} />
+        <GovernmentSelector />
       </div>
 
       <div className="main-content__content">

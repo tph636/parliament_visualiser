@@ -6,7 +6,7 @@ export type Member = {
   party: string;
   party_color: string;
   image: string;
-  seat_number: number;
+  seat_number: number | null;
   valihuuto_count: number;
   speech_count: number;
   birth_year: number;

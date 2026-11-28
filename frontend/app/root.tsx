@@ -50,6 +50,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+export const loader = async () => {
+  const baseURL = process.env.INTERNAL_BACKEND_API_URL;
+
+  const response = await fetch(`${baseURL}/api/governments`);
+
+  const governments = response.ok ? await response.json() : [];
+
+  return { governments };
+};
+
 export default function App() {
   return <Outlet />;
 }

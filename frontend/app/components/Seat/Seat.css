@@ -11,7 +11,9 @@
 
 /* 🌟 Hover effect */
 .seat:hover,
-.chairman:hover {
+.chairman:hover,
+.seat.highlighted,
+.chairman.highlighted {
   transform: translate(-50%, -50%) scale(1.2);
   box-shadow:
     0 0 14px hsla(0, 0%, 0%, 0.6),

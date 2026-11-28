@@ -1,4 +1,5 @@
 import Menu from "../components/Menu/Menu";
+import GovernmentSelector from "../components/GovernmentSelector/GovernmentSelector";
 import { useEffect } from "react";
 
 export default function Index(): JSX.Element {
@@ -16,6 +17,7 @@ export default function Index(): JSX.Element {
     <div className="main-content">
       <div className="main-content__menu">
         <Menu items={menuItems} />
+        <GovernmentSelector />
       </div>
       <div className="main-content__content">
 
@@ -34,11 +36,14 @@ export default function Index(): JSX.Element {
             täysistunnossa toisen kansanedustajan pitämän puheenvuoron aikana."
           </i>
           <p>
-            Tutki kansanedustajien välihuutoja, puheenvuoroja ja taustoja kaudella 2025. Sivustolta löydät myös tietoa edustajien saamista lahjoituksista ja muista taustatiedoista.
-            Selaa vuoden 2025 tietoja yli 11855 puheesta ja 3112 välihuudosta.
+            Tutki kansanedustajien välihuutoja, puheenvuoroja ja taustoja. Sivustolta
+            löydät myös tietoa edustajien saamista lahjoituksista ja muista
+            taustatiedoista. Valitse vasemmalta haluamasi hallitus, jonka istumajärjestystä,
+            kansanedustajia ja keskusteluja haluat selata.
           </p>
           <p>
-            Sivuston tiedot ovat peräisin Eduskunnan avoimesta tietokannasta sekä Eduskunnan pöytäkirjoista ja voi sisältää virheitä.
+            Sivuston tiedot ovat peräisin Eduskunnan avoimesta tietokannasta sekä
+            Eduskunnan pöytäkirjoista ja voi sisältää virheitä.
           </p>
         </div>
       

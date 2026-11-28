@@ -38,3 +38,7 @@
     margin: 0;
     font-size: 1em;
 }
+
+.card-image--placeholder {
+  background-color: #ece8f6;
+}

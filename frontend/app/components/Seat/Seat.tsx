@@ -1,22 +1,22 @@
 import './Seat.css';
 import React from 'react';
-import type { Member } from "../../types/Member";
 
 type SeatProps = {
-  member: Member;
+  color: string;
   type: string;
   style?: React.CSSProperties;
+  highlighted?: boolean;
   onMouseEnter?: (event: React.MouseEvent<HTMLDivElement, MouseEvent>) => void;
   onMouseLeave?: (event: React.MouseEvent<HTMLDivElement, MouseEvent>) => void;
 };
 
-const Seat = ({ member, type, style, onMouseEnter, onMouseLeave }: SeatProps) => {
+const Seat = ({ color, type, style, highlighted, onMouseEnter, onMouseLeave }: SeatProps) => {
 
   return (
-    <div 
-      className={type} 
-      style={{ backgroundColor: member.party_color, ...style }} 
-      onMouseEnter={onMouseEnter} 
+    <div
+      className={`${type}${highlighted ? " highlighted" : ""}`}
+      style={{ backgroundColor: color, ...style }}
+      onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
     </div>

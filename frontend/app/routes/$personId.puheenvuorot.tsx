@@ -1,11 +1,15 @@
 import { useLoaderData } from "react-router";
 import PersonInfo from "../components/PersonInfoBanner/PersonInfoBanner";
 import Menu from '../components/Menu/Menu';
+import GovernmentSelector from '../components/GovernmentSelector/GovernmentSelector';
+import { governmentQuery } from '../api';
 import SearchBar from "../components/SearchBar/SearchBar";
 
-export const loader = async ({ params }) => {
+export const loader = async ({ params, request }: { params: { personId: string }; request: Request }) => {
   const baseURL = process.env.INTERNAL_BACKEND_API_URL;
-  const memberResponse = await fetch(`${baseURL}/api/member_of_parliament/${params.personId}`);
+  const memberResponse = await fetch(
+    `${baseURL}/api/member_of_parliament/${params.personId}${governmentQuery(request)}`
+  );
 
   if (!memberResponse.ok) {
     throw new Response("Not Found", { status: 404 });
@@ -39,6 +43,7 @@ export default function MemberPage() {
       
         <div className="main-content__menu">
           <Menu items={menuItems} />
+          <GovernmentSelector />
         </div>
 
         <div className="main-content__content">
