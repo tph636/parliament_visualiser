@@ -34,15 +34,6 @@
   gap: 10px;
 }
 
-.speech-panel__title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: #7c6fb0;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
 .speech-panel__speaker {
   margin: 4px 0 8px 0;
   font-weight: 600;

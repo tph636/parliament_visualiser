@@ -127,7 +127,6 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
         <div className="speech-panel">
           <div className="speech-panel__header">
             <div>
-              <p className="speech-panel__title">Keskeytetty puheenvuoro</p>
               <p className="speech-panel__speaker">
                 {selected.speech_firstname} {selected.speech_lastname}
                 {" · "}
