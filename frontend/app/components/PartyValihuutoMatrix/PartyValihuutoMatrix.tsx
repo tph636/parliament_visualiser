@@ -154,14 +154,16 @@ export default function PartyValihuutoMatrix({
         labels: targetParties,
         labelsDisplayMode: "grid",
         grid: { display: false },
-        title: { display: true, text: "Keskeytetyn puheenvuoron pitäjä" },
+        ticks: { font: { size: 14 } },
+        title: { display: true, text: "Puheenvuoron pitäjä", font: { size: 14 } },
       },
       y: {
         type: "category",
         labels: shouterParties,
         offset: true,
         grid: { display: false },
-        title: { display: true, text: "Välihuutaja" },
+        ticks: { font: { size: 14 } },
+        title: { display: true, text: "Välihuutaja", font: { size: 14 } },
       },
     },
   };
@@ -183,7 +185,6 @@ export default function PartyValihuutoMatrix({
 
       <p className="party-matrix-hint">
         Rivi huutaa, sarake saa. Tummempi = enemmän.
-        {mode === "per-speech" && " Pienet puolueet huomioidaan suhteessa puheenvuorojen määrään."}
       </p>
 
       <div className="party-matrix-canvas">
