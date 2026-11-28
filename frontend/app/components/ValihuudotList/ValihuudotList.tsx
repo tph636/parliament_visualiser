@@ -21,6 +21,12 @@ type ValihuudotListProps = {
   personId: string | number;
 };
 
+// ISO date (YYYY-MM-DD) -> DD.MM.YYYY
+const formatDate = (iso: string): string => {
+  const [year, month, day] = iso.split("T")[0].split("-");
+  return `${day}.${month}.${year}`;
+};
+
 const ValihuudotList = ({ personId }: ValihuudotListProps) => {
   const [searchParams] = useSearchParams();
   const [valihuudot, setValihuudot] = useState<ValihuutoEntry[]>([]);
@@ -108,7 +114,7 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
                   }
                   aria-expanded={selected === entry}
                 >
-                  <td>{entry.date.split("T")[0]}</td>
+                  <td>{formatDate(entry.date)}</td>
                   <td>{entry.valihuuto}</td>
                   <td>{entry.ptk_num}</td>
                 </tr>
