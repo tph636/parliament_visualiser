@@ -58,29 +58,19 @@ export default function PartyValihuutoMatrix({
   pairs,
   speeches
 }: PartyValihuutoMatrixProps): React.ReactElement {
-  const [mode, setMode] = useState<"total" | "per-speech" | "per-member">("total");
+  const [mode, setMode] = useState<"total" | "per-member">("total");
 
   const { cells, shouterParties, targetParties, max } = useMemo(() => {
-    const speechesByParty = new Map(
-      speeches.map((p) => [p.party, Number(p.total_speeches) || 0])
-    );
     const membersByParty = new Map(
       speeches.map((p) => [p.party, Number(p.member_count) || 0])
     );
 
-    // The display value decides the color intensity:
-    // - total: raw counts
-    // - per-speech: divided by the interrupted party's speeches
-    // - per-member: divided by the shouter party's member count
-    const value = (pair: PartyPair) => {
-      if (mode === "per-speech") {
-        return pair.count / (speechesByParty.get(pair.target_party) || 1);
-      }
-      if (mode === "per-member") {
-        return pair.count / (membersByParty.get(pair.shouter_party) || 1);
-      }
-      return pair.count;
-    };
+    // The display value decides the color intensity: raw counts, or counts
+    // divided by the shouter party's member count.
+    const value = (pair: PartyPair) =>
+      mode === "per-member"
+        ? pair.count / (membersByParty.get(pair.shouter_party) || 1)
+        : pair.count;
 
     const shouterTotals = new Map<string, number>();
     const targetTotals = new Map<string, number>();
@@ -107,9 +97,6 @@ export default function PartyValihuutoMatrix({
       x: pair.target_party,
       y: pair.shouter_party,
       v: pair.count,
-      rate: speechesByParty.get(pair.target_party)
-        ? pair.count / (speechesByParty.get(pair.target_party) || 1)
-        : 0,
       perMember: membersByParty.get(pair.shouter_party)
         ? pair.count / (membersByParty.get(pair.shouter_party) || 1)
         : 0,
@@ -153,7 +140,7 @@ export default function PartyValihuutoMatrix({
           },
           label: (item) => {
             const cell = item.raw;
-            return ` ${cell.v} välihuutoa · ${cell.rate.toFixed(2)} / puheenvuoro · ${cell.perMember.toFixed(2)} / jäsen`;
+            return ` ${cell.v} välihuutoa · ${cell.perMember.toFixed(2)} / jäsen`;
           },
         },
       },
@@ -185,21 +172,9 @@ export default function PartyValihuutoMatrix({
 
         <button
           className="party-matrix-toggle"
-          onClick={() =>
-            setMode((prev) =>
-              prev === "total"
-                ? "per-speech"
-                : prev === "per-speech"
-                  ? "per-member"
-                  : "total"
-            )
-          }
+          onClick={() => setMode((prev) => (prev === "total" ? "per-member" : "total"))}
         >
-          {mode === "total"
-            ? "Näytä välihuudot / puheenvuoro"
-            : mode === "per-speech"
-              ? "Näytä välihuudot / jäsen"
-              : "Näytä välihuudot yhteensä"}
+          {mode === "total" ? "Näytä välihuudot / jäsen" : "Näytä välihuudot yhteensä"}
         </button>
       </div>
 
