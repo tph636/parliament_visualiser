@@ -2,7 +2,7 @@ import { useLoaderData } from "react-router";
 import PersonInfo from "../components/PersonInfoBanner/PersonInfoBanner";
 import Menu from '../components/Menu/Menu';
 import GovernmentSelector from '../components/GovernmentSelector/GovernmentSelector';
-import { governmentQuery } from '../api';
+import { governmentQuery, memberGovernmentRedirect } from '../api';
 import SearchBar from "../components/SearchBar/SearchBar";
 
 export const loader = async ({ params, request }: { params: { personId: string }; request: Request }) => {
@@ -16,6 +16,14 @@ export const loader = async ({ params, request }: { params: { personId: string }
   }
 
   const member = await memberResponse.json();
+
+  const redirectResponse = memberGovernmentRedirect(
+    request,
+    new URL(request.url).pathname,
+    member
+  );
+  if (redirectResponse) return redirectResponse;
+
   return { member };
 };
 
@@ -36,7 +44,7 @@ export default function MemberPage() {
       
         <div className="main-content__menu">
           <Menu items={menuItems} />
-          <GovernmentSelector />
+          <GovernmentSelector onlySlugs={member.government_slugs} />
         </div>
 
         <div className="main-content__content">

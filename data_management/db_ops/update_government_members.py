@@ -61,26 +61,25 @@ def main(args=None):
             party TEXT NOT NULL,
             party_color TEXT NOT NULL,
             minister BOOLEAN NOT NULL DEFAULT FALSE,
-            seat_number INTEGER,
             image TEXT,
             valihuuto_count INTEGER NOT NULL DEFAULT 0,
             speech_count INTEGER NOT NULL DEFAULT 0,
-            present_at_start BOOLEAN NOT NULL DEFAULT FALSE,
             PRIMARY KEY (government_id, person_id)
         )
     """
     )
     cursor.execute("ALTER TABLE government_members ADD COLUMN IF NOT EXISTS valihuuto_count INTEGER NOT NULL DEFAULT 0")
     cursor.execute("ALTER TABLE government_members ADD COLUMN IF NOT EXISTS speech_count INTEGER NOT NULL DEFAULT 0")
-    cursor.execute("ALTER TABLE government_members ADD COLUMN IF NOT EXISTS present_at_start BOOLEAN NOT NULL DEFAULT FALSE")
+    # Columns from the old member-based seating plan; nothing reads them anymore
+    cursor.execute("ALTER TABLE government_members DROP COLUMN IF EXISTS seat_number")
+    cursor.execute("ALTER TABLE government_members DROP COLUMN IF EXISTS present_at_start")
 
     today = datetime.date.today()
     current = current_government()
 
-    # Current seating (real seat numbers and official pictures) for the
-    # sitting government.
-    cursor.execute("SELECT heteka_id, seat_number, image FROM seating_of_parliament")
-    seating = {row[0]: (row[1], row[2]) for row in cursor.fetchall()}
+    # Current seating carries the official picture names for the sitting government.
+    cursor.execute("SELECT heteka_id, image FROM seating_of_parliament")
+    seating = {row[0]: row[1] for row in cursor.fetchall()}
 
     for government in GOVERNMENTS:
         slug = government["slug"]
@@ -105,14 +104,10 @@ def main(args=None):
             (end, start),
         )
         terms_by_member = {}
-        present_at_start_by_member = {}
         for person_id, group_code, term_start, term_end in cursor.fetchall():
             terms_by_member.setdefault(person_id, []).append(
                 (term_start, term_end, party_from_group_code(group_code or ""))
             )
-            # In parliament exactly when the government took office
-            if term_start <= start and (term_end is None or term_end > start):
-                present_at_start_by_member[person_id] = True
 
         cursor.execute("DELETE FROM government_members WHERE government_id = %s", (government_id,))
 
@@ -130,7 +125,7 @@ def main(args=None):
             party = sorted(terms, key=lambda t: t[0])[-1][2]
 
             is_current = government is current
-            seat_number, image = seating.get(person_id, (None, None)) if is_current else (None, None)
+            image = seating.get(person_id) if is_current else None
             if image is None:
                 image = construct_picture_name(person_id, firstname, lastname)
 
@@ -138,10 +133,9 @@ def main(args=None):
                 """
                 INSERT INTO government_members (
                     government_id, person_id, firstname, lastname,
-                    party, party_color, minister, seat_number, image,
-                    present_at_start
+                    party, party_color, minister, image
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (government_id, person_id) DO NOTHING
             """,
                 (
@@ -152,9 +146,7 @@ def main(args=None):
                     party,
                     party_color(party),
                     member_was_minister_during(parse_minister_roles(minister_roles_json), start, end),
-                    seat_number,
                     image,
-                    present_at_start_by_member.get(person_id, False),
                 ),
             )
             inserted += 1

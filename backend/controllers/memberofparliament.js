@@ -17,10 +17,8 @@ memberOfParliamentRouter.get('', async (request, response) => {
         gm.party,
         gm.party_color,
         gm.image,
-        gm.seat_number,
         gm.valihuuto_count,
         gm.speech_count,
-        gm.present_at_start,
         m.birth_year,
         m.parliament_group
       FROM government_members gm
@@ -37,10 +35,8 @@ memberOfParliamentRouter.get('', async (request, response) => {
       party: member.party,
       party_color: member.party_color,
       image: member.image,
-      seat_number: member.seat_number,
       valihuuto_count: member.valihuuto_count,
       speech_count: member.speech_count,
-      present_at_start: member.present_at_start,
       birth_year: member.birth_year,
       parliament_group: member.parliament_group
     }));
@@ -88,11 +84,9 @@ memberOfParliamentRouter.get('/:person_id', async (request, response) => {
         gm.party_color,
         gm.minister AS government_minister,
         gm.image,
-        gm.seat_number,
         (gm.person_id IS NOT NULL) AS in_government,
         gm.valihuuto_count,
-        gm.speech_count,
-        gm.present_at_start
+        gm.speech_count
 
       FROM member_of_parliament m
       LEFT JOIN government_members gm
@@ -105,6 +99,16 @@ memberOfParliamentRouter.get('/:person_id', async (request, response) => {
     if (!member) {
       return response.status(404).json({ message: 'Member not found' });
     }
+
+    // Governments whose roster includes this member, oldest first. Member
+    // pages use this to show only the governments the member sat in.
+    const memberGovernments = await fetchAll(`
+      SELECT g.slug
+      FROM governments g
+      JOIN government_members gm ON gm.government_id = g.id
+      WHERE gm.person_id = $1
+      ORDER BY g.start_date
+    `, [person_id]);
 
     const updatedMember = {
       person_id: member.person_id,
@@ -129,11 +133,10 @@ memberOfParliamentRouter.get('/:person_id', async (request, response) => {
 
       party_color: member.party_color,
       image: member.image,
-      seat_number: member.seat_number,
 
       valihuuto_count: member.valihuuto_count || 0,
       speech_count: member.speech_count || 0,
-      present_at_start: member.present_at_start || false,
+      government_slugs: memberGovernments.map(government => government.slug),
     };
 
     response.json(updatedMember);

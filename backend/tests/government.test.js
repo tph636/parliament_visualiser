@@ -79,14 +79,6 @@ describe("/api/governments and government filtering", () => {
     expect(parseInt(anna.valihuuto_count, 10)).toBe(0);
   });
 
-  it("should return seat numbers only for the current government", async () => {
-    const orpo = await supertest(app).get("/api/member_of_parliament");
-    expect(orpo.body.every(m => m.seat_number !== null)).toBe(true);
-
-    const marin = await supertest(app).get("/api/member_of_parliament?government=marin");
-    expect(marin.body.every(m => m.seat_number === null)).toBe(true);
-  });
-
   it("should filter party statistics by government", async () => {
     const response = await supertest(app).get("/api/party/speeches?government=marin");
     expect(response.statusCode).toBe(200);

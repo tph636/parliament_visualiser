@@ -45,7 +45,7 @@ describe("/api/seatingplan", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
-      { row_number: 1, seat_in_row: 1, party: "puh", party_color: null },
+      { row_number: 1, seat_in_row: 1, party: "ps", party_color: "cyan" },
       { row_number: 3, seat_in_row: 1, party: "kok", party_color: "blue" },
       { row_number: 3, seat_in_row: 2, party: "ps", party_color: "cyan" },
       { row_number: 3, seat_in_row: 3, party: null, party_color: null }
@@ -57,7 +57,7 @@ describe("/api/seatingplan", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
-      { row_number: 1, seat_in_row: 1, party: "puh", party_color: null },
+      { row_number: 1, seat_in_row: 1, party: "kesk", party_color: "green" },
       { row_number: 2, seat_in_row: 1, party: "sd", party_color: "red" },
       { row_number: 2, seat_in_row: 2, party: "sd", party_color: "red" },
       { row_number: 2, seat_in_row: 3, party: null, party_color: null }

@@ -26,11 +26,9 @@ async function createGovernmentMembersTable(client) {
       party TEXT NOT NULL,
       party_color TEXT NOT NULL,
       minister BOOLEAN NOT NULL DEFAULT FALSE,
-      seat_number INTEGER,
       image TEXT,
       valihuuto_count INTEGER NOT NULL DEFAULT 0,
       speech_count INTEGER NOT NULL DEFAULT 0,
-      present_at_start BOOLEAN NOT NULL DEFAULT FALSE,
       PRIMARY KEY (government_id, person_id)
     );
   `;
@@ -163,9 +161,9 @@ async function populateGovernmentMembers(client) {
       await client.query(`
         INSERT INTO government_members (
           government_id, person_id, firstname, lastname,
-          party, party_color, minister, seat_number, image,
-          valihuuto_count, speech_count, present_at_start
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE)
+          party, party_color, minister, image,
+          valihuuto_count, speech_count
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         ON CONFLICT DO NOTHING
       `, [
         governmentId,
@@ -175,7 +173,6 @@ async function populateGovernmentMembers(client) {
         member.party,
         member.party_color,
         member.minister,
-        governmentId === 2 ? 101 + index : null,
         `${member.firstname.toLowerCase()}.jpg`,
         valihuudot,
         speeches
@@ -354,14 +351,14 @@ async function createSeatingPlanSeatsTable(client) {
 }
 
 async function populateSeatingPlanSeats(client) {
-  // A tiny excerpt of a hand-maintained seat grid: speaker plus two
-  // occupied seats and one empty seat for each government.
+  // A tiny excerpt of a hand-maintained seat grid: speaker (as a party
+  // member), two occupied seats and one empty seat for each government.
   const seats = [
-    { governmentId: 1, row: 1, seat: 1, party: 'puh', color: null },
+    { governmentId: 1, row: 1, seat: 1, party: 'kesk', color: 'green' },
     { governmentId: 1, row: 2, seat: 1, party: 'sd', color: 'red' },
     { governmentId: 1, row: 2, seat: 2, party: 'sd', color: 'red' },
     { governmentId: 1, row: 2, seat: 3, party: null, color: null },
-    { governmentId: 2, row: 1, seat: 1, party: 'puh', color: null },
+    { governmentId: 2, row: 1, seat: 1, party: 'ps', color: 'cyan' },
     { governmentId: 2, row: 3, seat: 1, party: 'kok', color: 'blue' },
     { governmentId: 2, row: 3, seat: 2, party: 'ps', color: 'cyan' },
     { governmentId: 2, row: 3, seat: 3, party: null, color: null }
