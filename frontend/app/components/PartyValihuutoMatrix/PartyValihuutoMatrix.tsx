@@ -160,7 +160,7 @@ export default function PartyValihuutoMatrix({
           },
           label: (item) => {
             const cell = item.raw;
-            return ` ${cell.v} välihuutoa · ${cell.perMember.toFixed(1)} / jäsen · ${(cell.rate * 1000).toFixed(1)} / 1000 jäsen-puheenvuoroa`;
+            return ` ${cell.v} välihuutoa · ${cell.perMember.toFixed(1)} jäsentä kohden · ${(cell.rate * 1000).toFixed(1)} / 1000 jäsentä ja puheenvuoroa kohden`;
           },
         },
       },
@@ -193,11 +193,11 @@ export default function PartyValihuutoMatrix({
         {(
           [
             ["total", "Yhteensä", "Välihuutojen kokonaismäärä"],
-            ["per-member", "Per jäsen", "Välihuudot suhteessa huutajapuolueen jäsenten määrään"],
+            ["per-member", "Jäsentä kohden", "Välihuudot jaettuna huutajapuolueen jäsenten määrällä"],
             [
               "rate",
-              "Per jäsen-puheenvuoro",
-              "Välihuudot suhteessa sekä huutajapuolueen jäsenten määrään että keskeytetyn puolueen puheenvuorojen määrään",
+              "Jäsentä ja puheenvuoroa kohden",
+              "Välihuudot jaettuna sekä huutajapuolueen jäsenten määrällä että keskeytetyn puolueen puheenvuorojen määrällä",
             ],
           ] as const
         ).map(([value, label, explanation]) => (

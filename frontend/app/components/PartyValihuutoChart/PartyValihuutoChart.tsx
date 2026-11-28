@@ -72,7 +72,7 @@ export default function PartyValihuutoChart({
         {(
           [
             ["total", "Yhteensä"],
-            ["average", "Per edustaja"],
+            ["average", "Edustajaa kohden"],
           ] as const
         ).map(([value, label]) => (
           <button
