@@ -33,6 +33,46 @@ partyRouter.get('/valihuudot', async (request, response) => {
 });
 
 
+// Who interjects whose speeches: one row per (interjecting party,
+// interrupted party) pair with the number of linked välihuudot.
+partyRouter.get('/valihuudot-matrix', async (request, response) => {
+  try {
+    const government = await resolveGovernment(request.query.government);
+
+    const pairs = await fetchAll(`
+      SELECT
+        shouter.party AS shouter_party,
+        shouter.party_color AS shouter_party_color,
+        target.party AS target_party,
+        target.party_color AS target_party_color,
+        COUNT(*)::int AS count
+      FROM valihuudot v
+      JOIN speeches s
+        ON s.id = v.speech_id
+      JOIN government_members shouter
+        ON shouter.government_id = $1
+       AND shouter.firstname = v.firstname
+       AND shouter.lastname = v.lastname
+      JOIN government_members target
+        ON target.government_id = $1
+       AND target.firstname = s.firstname
+       AND target.lastname = s.lastname
+      WHERE v.government_id = $1
+      GROUP BY shouter.party, shouter.party_color, target.party, target.party_color
+      ORDER BY count DESC;
+    `, [government.id]);
+
+    response.json(pairs);
+  } catch (err) {
+    if (err.status === 404) {
+      return response.status(404).json({ message: err.message });
+    }
+    console.error('Error:', err);
+    response.status(500).send('Internal Server Error');
+  }
+});
+
+
 partyRouter.get('/speeches', async (request, response) => {
   try {
     const government = await resolveGovernment(request.query.government);

@@ -1,0 +1,25 @@
+.party-valihuuto-matrix-container {
+  background-color: white;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+  border: 1.5px solid #dcdad6;
+  padding: 20px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.party-valihuuto-matrix-title {
+  margin: 0 0 4px 0;
+  font-size: 1.2em;
+  color: #2e2e2e;
+}
+
+.party-valihuuto-matrix-hint {
+  margin: 0 0 12px 0;
+  font-size: 0.85em;
+  color: #7a7670;
+}
+
+.party-valihuuto-matrix-canvas {
+  position: relative;
+  height: 440px;
+}

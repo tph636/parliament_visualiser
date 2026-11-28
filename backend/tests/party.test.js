@@ -110,5 +110,39 @@ describe("/api/party", () => {
       expect(parseInt(vihrParty.total_speeches, 10)).toBeGreaterThanOrEqual(2);
     });
   });
+
+  describe("GET /api/party/valihuudot-matrix", () => {
+    it("should return party-to-party interjection pairs", async () => {
+      const response = await supertest(app).get("/api/party/valihuudot-matrix");
+      expect(response.statusCode).toBe(200);
+      expect(Array.isArray(response.body)).toBe(true);
+
+      // Test data: Anna (vihr) over Mikko's (sd) speech,
+      // Mikko (sd) over Anna's (vihr) speech, Jari (kok) over Anna's (vihr) speech
+      const pairs = response.body.map(p => [p.shouter_party, p.target_party, p.count]);
+      expect(pairs).toContainEqual(["vihr", "sd", 1]);
+      expect(pairs).toContainEqual(["sd", "vihr", 1]);
+      expect(pairs).toContainEqual(["kok", "vihr", 1]);
+      expect(response.body).toHaveLength(3);
+    });
+
+    it("should include party colors and order by count descending", async () => {
+      const response = await supertest(app).get("/api/party/valihuudot-matrix");
+      expect(response.statusCode).toBe(200);
+
+      for (const pair of response.body) {
+        expect(pair).toHaveProperty("shouter_party_color");
+        expect(pair).toHaveProperty("target_party_color");
+      }
+      const counts = response.body.map(p => p.count);
+      expect(counts).toEqual([...counts].sort((a, b) => b - a));
+    });
+
+    it("should return an empty array for a government without linked valihuudot", async () => {
+      const response = await supertest(app).get("/api/party/valihuudot-matrix?government=marin");
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toEqual([]);
+    });
+  });
 });
 
