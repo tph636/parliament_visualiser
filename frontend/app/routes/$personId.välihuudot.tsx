@@ -53,7 +53,7 @@ export default function MemberPage() {
           <GovernmentSelector onlySlugs={member.government_slugs} />
         </div>
 
-        <div className="main-content__content">
+        <div className="main-content__content valihuudot-page">
           {isHydrated && (
             <ValihuudotList personId={member.person_id} />
           )}

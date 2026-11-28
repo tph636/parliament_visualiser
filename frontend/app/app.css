@@ -52,6 +52,12 @@ header {
     min-height: 0;
 }
 
+/* The member's välihuudot page: extra space below the list so the page can
+be scrolled and a row near the bottom positioned away from the viewport edge */
+.valihuudot-page {
+    padding-bottom: 45vh;
+}
+
 /* Make card grid switch to single column when screen width is less than 900px */
 @media (max-width: 1100px) {
     .main-content {
