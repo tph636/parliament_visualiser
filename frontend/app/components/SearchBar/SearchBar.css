@@ -128,4 +128,7 @@
   color: inherit;
   padding: 0.5rem 1rem;
   box-sizing: border-box;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
 }

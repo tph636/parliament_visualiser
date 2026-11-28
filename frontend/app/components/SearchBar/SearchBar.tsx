@@ -115,8 +115,8 @@ const SearchBar = ({ personId }: SearchBarProps) => {
 
       {pageCount > 1 && (
         <ReactPaginate
-          previousLabel={"←"}
-          nextLabel={"→"}
+          previousLabel={"⟵"}
+          nextLabel={"⟶"}
           breakLabel={null}
           pageCount={pageCount}
           marginPagesDisplayed={1}
