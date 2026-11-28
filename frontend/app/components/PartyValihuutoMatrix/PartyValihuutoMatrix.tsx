@@ -104,7 +104,7 @@ export default function PartyValihuutoMatrix({
     }));
     const max = cells.reduce((m, cell) => Math.max(m, cell.display), 0);
 
-    return { cells, shouterParties, targetParties, max, speechesByParty };
+    return { cells, shouterParties, targetParties, max };
   }, [pairs, speeches, mode]);
 
   const data = {
