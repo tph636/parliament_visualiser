@@ -27,7 +27,7 @@ function computeSeatPositions() {
   const gapWidth = seatWidth * 2;
   const margin = seatWidth * 0.2;
 
-  const positions: { style: React.CSSProperties; type: string }[] = [];
+  const positions: { style: React.CSSProperties; type: string; x: number }[] = [];
   let seatIndex = -1;
 
   PLAN.forEach((row) => {
@@ -52,6 +52,7 @@ function computeSeatPositions() {
 
       positions[currentSeatIndex] = {
         type: seatsInRow === 1 ? "chairman" : "seat",
+        x: seat_x,
         style: {
           position: "absolute",
           width: `${parseFloat(((seatWidth * 100) / 15).toFixed(4))}%`,
@@ -117,9 +118,11 @@ type PartySeat = {
 };
 
 // Approximate seat allocation for a past government: no historical seat plan
-// exists in the open data, so parties are placed in their political
-// left-to-right order, each block proportional to its member count.
-function allocatePartySeats(members: Member[]): PartySeat[] {
+// exists in the open data. Parties form vertical bands across the chamber in
+// the political order used by the real seating: the left wing on the right
+// side of the screen (the plan is the speaker's view), each band proportional
+// to the party's member count.
+function allocatePartySeats(members: Member[], positions: { x: number }[]): PartySeat[] {
   const counts = new Map<string, { color: string; count: number }>();
   for (const member of members) {
     const entry = counts.get(member.party) || { color: member.party_color, count: 0 };
@@ -151,12 +154,18 @@ function allocatePartySeats(members: Member[]): PartySeat[] {
     .slice(0, totalSeats - allocated)
     .forEach((party) => { party.floor += 1; });
 
+  // Fill seats from the right edge of the screen to the left, so the
+  // leftmost-wing party occupies the right-hand band, like in the real chamber.
+  const seatOrder = Array.from({ length: positions.length }, (_, i) => i)
+    .filter((n) => n > 0 && positions[n])
+    .sort((a, b) => positions[b].x - positions[a].x);
+
   const partySeats: PartySeat[] = [];
-  let seatNumber = 1;
+  let index = 0;
   for (const party of seats) {
     for (let i = 0; i < party.floor; i++) {
-      partySeats.push({ party: party.party, party_color: party.color, seat_number: seatNumber });
-      seatNumber++;
+      partySeats.push({ party: party.party, party_color: party.color, seat_number: seatOrder[index] });
+      index++;
     }
   }
   return partySeats;
@@ -183,8 +192,8 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
   const approximate = seatedMembers.length === 0;
 
   const partySeats = useMemo(
-    () => (approximate ? allocatePartySeats(members) : []),
-    [approximate, members]
+    () => (approximate ? allocatePartySeats(members, positions) : []),
+    [approximate, members, positions]
   );
 
   const partyCountByParty = useMemo(() => {
