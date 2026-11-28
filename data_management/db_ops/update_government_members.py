@@ -65,12 +65,14 @@ def main(args=None):
             image TEXT,
             valihuuto_count INTEGER NOT NULL DEFAULT 0,
             speech_count INTEGER NOT NULL DEFAULT 0,
+            present_at_start BOOLEAN NOT NULL DEFAULT FALSE,
             PRIMARY KEY (government_id, person_id)
         )
     """
     )
     cursor.execute("ALTER TABLE government_members ADD COLUMN IF NOT EXISTS valihuuto_count INTEGER NOT NULL DEFAULT 0")
     cursor.execute("ALTER TABLE government_members ADD COLUMN IF NOT EXISTS speech_count INTEGER NOT NULL DEFAULT 0")
+    cursor.execute("ALTER TABLE government_members ADD COLUMN IF NOT EXISTS present_at_start BOOLEAN NOT NULL DEFAULT FALSE")
 
     today = datetime.date.today()
     current = current_government()
@@ -103,10 +105,14 @@ def main(args=None):
             (end, start),
         )
         terms_by_member = {}
+        present_at_start_by_member = {}
         for person_id, group_code, term_start, term_end in cursor.fetchall():
             terms_by_member.setdefault(person_id, []).append(
                 (term_start, term_end, party_from_group_code(group_code or ""))
             )
+            # In parliament exactly when the government took office
+            if term_start <= start and (term_end is None or term_end > start):
+                present_at_start_by_member[person_id] = True
 
         cursor.execute("DELETE FROM government_members WHERE government_id = %s", (government_id,))
 
@@ -132,9 +138,10 @@ def main(args=None):
                 """
                 INSERT INTO government_members (
                     government_id, person_id, firstname, lastname,
-                    party, party_color, minister, seat_number, image
+                    party, party_color, minister, seat_number, image,
+                    present_at_start
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (government_id, person_id) DO NOTHING
             """,
                 (
@@ -147,6 +154,7 @@ def main(args=None):
                     member_was_minister_during(parse_minister_roles(minister_roles_json), start, end),
                     seat_number,
                     image,
+                    present_at_start_by_member.get(person_id, False),
                 ),
             )
             inserted += 1

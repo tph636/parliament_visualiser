@@ -20,6 +20,7 @@ memberOfParliamentRouter.get('', async (request, response) => {
         gm.seat_number,
         gm.valihuuto_count,
         gm.speech_count,
+        gm.present_at_start,
         m.birth_year,
         m.parliament_group
       FROM government_members gm
@@ -39,6 +40,7 @@ memberOfParliamentRouter.get('', async (request, response) => {
       seat_number: member.seat_number,
       valihuuto_count: member.valihuuto_count,
       speech_count: member.speech_count,
+      present_at_start: member.present_at_start,
       birth_year: member.birth_year,
       parliament_group: member.parliament_group
     }));
@@ -89,7 +91,8 @@ memberOfParliamentRouter.get('/:person_id', async (request, response) => {
         gm.seat_number,
         (gm.person_id IS NOT NULL) AS in_government,
         gm.valihuuto_count,
-        gm.speech_count
+        gm.speech_count,
+        gm.present_at_start
 
       FROM member_of_parliament m
       LEFT JOIN government_members gm
@@ -130,6 +133,7 @@ memberOfParliamentRouter.get('/:person_id', async (request, response) => {
 
       valihuuto_count: member.valihuuto_count || 0,
       speech_count: member.speech_count || 0,
+      present_at_start: member.present_at_start || false,
     };
 
     response.json(updatedMember);

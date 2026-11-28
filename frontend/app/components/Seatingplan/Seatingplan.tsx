@@ -123,8 +123,12 @@ type PartySeat = {
 // side of the screen (the plan is the speaker's view), each band proportional
 // to the party's member count.
 function allocatePartySeats(members: Member[], positions: { x: number }[]): PartySeat[] {
+  // The chamber composition is the day the government took office, not every
+  // MP who served at some point during its term.
+  const compositionMembers = members.filter((member) => member.present_at_start !== false);
+
   const counts = new Map<string, { color: string; count: number }>();
-  for (const member of members) {
+  for (const member of compositionMembers) {
     const entry = counts.get(member.party) || { color: member.party_color, count: 0 };
     entry.count += 1;
     counts.set(member.party, entry);
@@ -199,7 +203,9 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
   const partyCountByParty = useMemo(() => {
     const counts = new Map<string, number>();
     for (const member of members) {
-      counts.set(member.party, (counts.get(member.party) || 0) + 1);
+      if (member.present_at_start !== false) {
+        counts.set(member.party, (counts.get(member.party) || 0) + 1);
+      }
     }
     return counts;
   }, [members]);

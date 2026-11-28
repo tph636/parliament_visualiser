@@ -30,6 +30,7 @@ async function createGovernmentMembersTable(client) {
       image TEXT,
       valihuuto_count INTEGER NOT NULL DEFAULT 0,
       speech_count INTEGER NOT NULL DEFAULT 0,
+      present_at_start BOOLEAN NOT NULL DEFAULT FALSE,
       PRIMARY KEY (government_id, person_id)
     );
   `;
@@ -163,8 +164,8 @@ async function populateGovernmentMembers(client) {
         INSERT INTO government_members (
           government_id, person_id, firstname, lastname,
           party, party_color, minister, seat_number, image,
-          valihuuto_count, speech_count
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          valihuuto_count, speech_count, present_at_start
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE)
         ON CONFLICT DO NOTHING
       `, [
         governmentId,

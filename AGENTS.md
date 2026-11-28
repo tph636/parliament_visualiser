@@ -68,7 +68,10 @@ Key tables:
 - `mp_terms` — MP parliament-group membership periods (parsed from member XML)
 - `government_members` — roster per government, including precomputed
   `valihuuto_count` / `speech_count` (the member endpoints read these directly;
-  keep them precomputed, do not aggregate 85k speeches per request)
+  keep them precomputed, do not aggregate 85k speeches per request) and
+  `present_at_start` (in parliament when the government took office — this is
+  what the seating plan's party composition uses; it sums to 200 per
+  government, while the roster also contains mid-term replacements)
 - `processed_documents` — incremental processing bookkeeping
 
 Historical seat numbers do not exist in the open data. For past governments the
