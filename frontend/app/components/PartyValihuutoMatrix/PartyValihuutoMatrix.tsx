@@ -183,10 +183,6 @@ export default function PartyValihuutoMatrix({
         </button>
       </div>
 
-      <p className="party-matrix-hint">
-        Rivi huutaa, sarake saa. Tummempi = enemmän.
-      </p>
-
       <div className="party-matrix-canvas">
         <Chart type="matrix" data={data} options={options} />
       </div>
