@@ -33,9 +33,6 @@ export default function Index(): JSX.Element {
             lineHeight: 1.6,
             padding: 30,
           }}>
-          <p>
-            Email: valihuuto.raft613@passinbox.com
-          </p>
         </div>
 
       </div>
