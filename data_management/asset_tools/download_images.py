@@ -1,11 +1,14 @@
 import os
+
 import requests
 from PIL import Image
 from io import BytesIO
+
 from db_ops.db_util import connectToDb
 
 # Base URL for images
 base_url = "https://avoindata.eduskunta.fi/attachment/member/pictures/"
+
 
 def download_and_resize_images(image_name):
     try:
@@ -24,9 +27,12 @@ def download_and_resize_images(image_name):
         img.save(low_res_path)
 
         print(f"Downloaded and resized {image_name}")
+        return True
 
     except Exception as e:
         print(f"Failed to download {image_name}: {e}")
+        return False
+
 
 def main(args=None):
 
@@ -37,17 +43,39 @@ def main(args=None):
     os.makedirs('./assets/images/high-res', exist_ok=True)
     os.makedirs('./assets/images/low-res', exist_ok=True)
 
-    # Fetch image names from the database
-    cursor.execute('SELECT image FROM seating_of_parliament')
-    images = cursor.fetchall()
+    # Fetch distinct image names across all government rosters
+    cursor.execute('''
+        SELECT DISTINCT person_id, image FROM government_members WHERE image IS NOT NULL
+    ''')
+    rows = cursor.fetchall()
 
-    # Download and resize images
-    for (image_name,) in images:
-        download_and_resize_images(image_name)
+    missing_images = []
+
+    for person_id, image_name in rows:
+        if image_name is None:
+            continue
+
+        low_res_path = f"./assets/images/low-res/{image_name}"
+        if os.path.exists(low_res_path):
+            continue
+
+        if not download_and_resize_images(image_name):
+            # Official picture does not exist for this member
+            missing_images.append((person_id, image_name))
+
+    for person_id, image_name in missing_images:
+        cursor.execute(
+            'UPDATE government_members SET image = NULL WHERE person_id = %s AND image = %s',
+            (person_id, image_name)
+        )
+        conn.commit()
+
+    print(f"Images up to date ({len(rows)} members checked, {len(missing_images)} without a picture)")
 
     # Clean up
     cursor.close()
     conn.close()
+
 
 if __name__ == "__main__":
     main()

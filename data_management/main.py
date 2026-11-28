@@ -16,7 +16,17 @@ def main():
 
     # Subcommand for updating member of parliament
     parser_update_member = subparsers.add_parser('update_member_of_parliament', help='Update member of parliament data')
+    parser_update_member.add_argument('--person-ids', nargs='*', type=int, default=None,
+                                      help='Refresh only these member ids (default: full scan)')
     parser_update_member.set_defaults(func='db_ops.update_member_of_parliament.main')
+
+    # Subcommand for updating governments
+    parser_update_governments = subparsers.add_parser('update_governments', help='Update governments table')
+    parser_update_governments.set_defaults(func='db_ops.update_governments.main')
+
+    # Subcommand for updating government rosters
+    parser_update_gov_members = subparsers.add_parser('update_government_members', help='Update government member rosters')
+    parser_update_gov_members.set_defaults(func='db_ops.update_government_members.main')
 
     # Subcommand for updating seating of parliament
     parser_update_seating = subparsers.add_parser('update_seating_of_parliament', help='Update seating of parliament data')

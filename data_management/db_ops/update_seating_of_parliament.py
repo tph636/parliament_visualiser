@@ -1,6 +1,7 @@
 import json
 import requests
 from db_ops.db_util import connectToDb
+from db_ops.party_colors import party_color
 
 def fetch_data():
     url = "https://avoindata.eduskunta.fi/api/v1/seating/"
@@ -33,23 +34,10 @@ def main(args=None):
     # Fetch the data
     data = fetch_data()
 
-    # Dictionary mapping party to colors
-    party_colors = {
-        "kok": "blue",
-        "sd": "red",
-        "vas": "pink",
-        "vihr": "lightgreen",
-        "kesk": "green",
-        "ps": "cyan",
-        "r": "yellow",
-        "kd": "purple",
-        "liik": "orange"
-    }
-
     # Insert data into the table
     for member in data:
-        party_color = party_colors.get(member['party'], 'grey')  # Default to 'grey' if party not found
-        picture_name = member['pictureUrl'].split('/')[-1]       # Extract just the picture name
+        party_color_value = party_color(member['party'])  # Default to 'grey' if party not found
+        picture_name = member['pictureUrl'].split('/')[-1] if member['pictureUrl'] else None
 
         cursor.execute('''
             INSERT INTO seating_of_parliament (
@@ -65,7 +53,7 @@ def main(args=None):
             member['party'],
             member['minister'],
             picture_name,
-            party_color
+            party_color_value
         ))
 
     conn.commit()
