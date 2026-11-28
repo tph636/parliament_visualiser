@@ -11,7 +11,7 @@ from db_ops.db_util import connectToDb
 base_url = "https://avoindata.eduskunta.fi/attachment/member/pictures/"
 
 # Be polite to the image service: pause between requests.
-REQUEST_DELAY_SECONDS = 0.5
+REQUEST_DELAY_SECONDS = 0.2
 
 
 def download_and_resize_images(image_name):

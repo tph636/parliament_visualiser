@@ -1,6 +1,7 @@
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
@@ -11,9 +12,11 @@ BASE_URL = (
     "eduskunta-avoindata-documents-prod/vaski%2FPTK-{number}%2B{year}-vp.pdf"
 )
 
-# Be polite to the document service: download sequentially with a pause
-# between requests.
-REQUEST_DELAY_SECONDS = 1.0
+# The document store is an S3 bucket, so a small bounded pool is safe.
+# The Eduskunta JSON API is always fetched sequentially with pauses.
+DOWNLOAD_WORKERS = 8
+# PTK numbers are published in order; probe this many at a time per year.
+BATCH_SIZE = 16
 
 
 def get_downloaded_numbers(folder, year):
@@ -27,11 +30,20 @@ def get_downloaded_numbers(folder, year):
     return numbers
 
 
+def fetch_document(year, number):
+    """Download one PTK document. Returns (number, content) or (number, None)."""
+    url = BASE_URL.format(number=number, year=year)
+    response = requests.get(url)
+    if response.status_code == 200:
+        return number, response.content
+    return number, None
+
+
 def download_year(year, documents_root):
     """Download any missing PTK documents for one year.
 
     PTK numbers restart from 1 each year and are published sequentially,
-    so downloading stops at the first missing number.
+    so probing stops at the first missing number.
     """
     folder = os.path.join(documents_root, str(year))
     os.makedirs(folder, exist_ok=True)
@@ -41,23 +53,27 @@ def download_year(year, documents_root):
     while next_number in downloaded:
         next_number += 1
 
-    while True:
-        url = BASE_URL.format(number=next_number, year=year)
-        response = requests.get(url)
+    with ThreadPoolExecutor(max_workers=DOWNLOAD_WORKERS) as pool:
+        while True:
+            batch = [n for n in range(next_number, next_number + BATCH_SIZE) if n not in downloaded]
+            if not batch:
+                break
 
-        if response.status_code != 200:
-            print(
-                f"FINISHED {year}. No document at PTK-{next_number}+{year}-vp.pdf "
-                f"(status code {response.status_code})."
-            )
-            break
+            found_end = False
+            for number, content in pool.map(lambda n: fetch_document(year, n), batch):
+                if content is None:
+                    found_end = True
+                    continue
+                file_path = os.path.join(folder, f"PTK-{number}+{year}-vp.pdf")
+                with open(file_path, "wb") as file:
+                    file.write(content)
+                print(f"Downloaded: {file_path}")
 
-        file_path = os.path.join(folder, f"PTK-{next_number}+{year}-vp.pdf")
-        with open(file_path, "wb") as file:
-            file.write(response.content)
-        print(f"Downloaded: {file_path}")
-        next_number += 1
-        time.sleep(REQUEST_DELAY_SECONDS)
+            if found_end:
+                print(f"FINISHED {year}. No document at PTK-{next_number}+{year}-vp.pdf.")
+                break
+
+            next_number += len(batch)
 
 
 def main(args=None):
