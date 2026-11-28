@@ -4,7 +4,23 @@ import Menu from "../components/Menu/Menu";
 import GovernmentSelector from "../components/GovernmentSelector/GovernmentSelector";
 import { governmentQuery, memberGovernmentRedirect } from "../api";
 import MemberDetails from "../components/MemberDetails/MemberDetails";
-import { useEffect } from "react";
+
+export const meta = ({ data }: { data?: { member?: { firstname?: string; lastname?: string; party?: string } } }) => {
+  const member = data?.member;
+  if (!member?.firstname) {
+    return [{ title: "Kansanedustajaa ei löytynyt – Välihuuto" }];
+  }
+  const title = `${member.firstname} ${member.lastname} – Välihuuto`;
+  const description = `Kansanedustajan ${member.firstname} ${member.lastname} välihuudot, puheenvuorot ja taustatiedot.`;
+  return [
+    { title },
+    { name: "description", content: description },
+    { property: "og:title", content: title },
+    { property: "og:description", content: description },
+    { property: "og:type", content: "profile" },
+    { name: "twitter:card", content: "summary" },
+  ];
+};
 
 export const loader = async ({ params, request }: { params: { personId: string }; request: Request }) => {
   const baseURL = process.env.INTERNAL_BACKEND_API_URL;
@@ -29,8 +45,6 @@ export const loader = async ({ params, request }: { params: { personId: string }
 };
 
 export default function MemberPage() {
-  useEffect(() => { document.title = `${member.firstname} ${member.lastname}`; }, []);
-
   const { member } = useLoaderData();
 
   const menuItems = [

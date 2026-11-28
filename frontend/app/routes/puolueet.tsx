@@ -3,8 +3,16 @@ import Menu from "../components/Menu/Menu";
 import GovernmentSelector from "../components/GovernmentSelector/GovernmentSelector";
 import PartyValihuutoChart from "../components/PartyValihuutoChart/PartyValihuutoChart";
 import PartySpeechChart from "../components/PartySpeechChart/PartySpeechChart";
-import { useEffect } from "react";
 import { governmentQuery } from "../api";
+
+export const meta = () => [
+  { title: "Puolueet – Välihuuto" },
+  { name: "description", content: "Vertaile puolueiden välihuutoja ja puheenvuoroja eri hallitusten aikana." },
+  { property: "og:title", content: "Puolueet – Välihuuto" },
+  { property: "og:description", content: "Vertaile puolueiden välihuutoja ja puheenvuoroja eri hallitusten aikana." },
+  { property: "og:type", content: "website" },
+  { name: "twitter:card", content: "summary" },
+];
 
 export const loader = async ({ request }: { request: Request }) => {
   const baseURL = process.env.INTERNAL_BACKEND_API_URL;
@@ -24,7 +32,6 @@ export const loader = async ({ request }: { request: Request }) => {
 
 
 export default function Index() {
-  useEffect(() => { document.title = "Puolueet"; }, []);
 
   const { valihuudot, speeches } = useLoaderData() as {
     valihuudot: Party[];

@@ -1,9 +1,16 @@
 import Menu from "../components/Menu/Menu";
 import GovernmentSelector from "../components/GovernmentSelector/GovernmentSelector";
-import { useEffect } from "react";
+
+export const meta = () => [
+  { title: "Välihuuto – Eduskunnan välihuudot, puheenvuorot ja kansanedustajat" },
+  { name: "description", content: "Tutki eduskunnan täysistuntojen välihuutoja, puheenvuoroja ja kansanedustajia hallituksittain. Tiedot perustuvat Eduskunnan avoimeen dataan ja pöytäkirjoihin." },
+  { property: "og:title", content: "Välihuuto – Eduskunnan välihuudot, puheenvuorot ja kansanedustajat" },
+  { property: "og:description", content: "Tutki eduskunnan täysistuntojen välihuutoja, puheenvuoroja ja kansanedustajia hallituksittain." },
+  { property: "og:type", content: "website" },
+  { name: "twitter:card", content: "summary" },
+];
 
 export default function Index(): JSX.Element {
-  useEffect(() => { document.title = "Etusivu"; }, []);
   
   const menuItems: MenuItem[] = [
     { name: "Etusivu", path: "/" },

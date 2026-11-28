@@ -6,6 +6,20 @@ import GovernmentSelector from '../components/GovernmentSelector/GovernmentSelec
 import { governmentQuery, memberGovernmentRedirect } from '../api';
 import { useEffect, useState } from 'react';
 
+export const meta = ({ data }: { data?: { member?: { firstname?: string; lastname?: string } } }) => {
+  const member = data?.member;
+  const title = member?.firstname
+    ? `${member.firstname} ${member.lastname} – Välihuudot – Välihuuto`
+    : "Välihuudot – Välihuuto";
+  return [
+    { title },
+    { name: "description", content: member?.firstname ? `Kansanedustajan ${member.firstname} ${member.lastname} välihuudot täysistunnoissa.` : "Kansanedustajan välihuudot täysistunnoissa." },
+    { property: "og:title", content: title },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ];
+};
+
 export const loader = async ({ params, request }: { params: { personId: string }; request: Request }) => {
   const baseURL = process.env.INTERNAL_BACKEND_API_URL;
   const memberResponse = await fetch(

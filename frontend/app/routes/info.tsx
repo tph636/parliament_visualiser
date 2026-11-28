@@ -1,8 +1,15 @@
 import Menu from "../components/Menu/Menu";
-import { useEffect } from "react";
+
+export const meta = () => [
+  { title: "Tietoa sivustosta – Välihuuto" },
+  { name: "description", content: "Tietoa Välihuuto-sivustosta, sen tietolähteistä ja tietojen luotettavuudesta." },
+  { property: "og:title", content: "Tietoa sivustosta – Välihuuto" },
+  { property: "og:description", content: "Tietoa Välihuuto-sivustosta, sen tietolähteistä ja tietojen luotettavuudesta." },
+  { property: "og:type", content: "website" },
+  { name: "twitter:card", content: "summary" },
+];
 
 export default function Index(): JSX.Element {
-  useEffect(() => { document.title = "Info"; }, []);
 
   const menuItems: MenuItem[] = [
     { name: "Etusivu", path: "/" },

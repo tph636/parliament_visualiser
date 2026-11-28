@@ -1,10 +1,17 @@
 import Menu from "../components/Menu/Menu";
 import GovernmentSelector from "../components/GovernmentSelector/GovernmentSelector";
 import SearchBar from "../components/SearchBar/SearchBar";
-import { useEffect } from "react";
+
+export const meta = () => [
+  { title: "Puheenvuorot – Välihuuto" },
+  { name: "description", content: "Hae eduskunnan puheenvuoroja hakusanalla ja näe välihuudot, jotka esitettiin puheenvuoron aikana." },
+  { property: "og:title", content: "Puheenvuorot – Välihuuto" },
+  { property: "og:description", content: "Hae eduskunnan puheenvuoroja hakusanalla ja näe välihuudot, jotka esitettiin puheenvuoron aikana." },
+  { property: "og:type", content: "website" },
+  { name: "twitter:card", content: "summary" },
+];
 
 export default function Index(): JSX.Element {
-  useEffect(() => { document.title = "Puheenvuorot"; }, []);
 
   const menuItems: MenuItem[] = [
     { name: "Etusivu", path: "/" },

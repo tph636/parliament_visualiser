@@ -3,8 +3,16 @@ import Seatingplan from '../components/Seatingplan/Seatingplan';
 import CardList from '../components/CardList/CardList';
 import Menu from '../components/Menu/Menu';
 import GovernmentSelector from '../components/GovernmentSelector/GovernmentSelector';
-import { useEffect } from "react";
 import { governmentQuery } from "../api";
+
+export const meta = () => [
+  { title: "Kansanedustajat – Välihuuto" },
+  { name: "description", content: "Selaa hallituksen kansanedustajia, heidän välihuutojaan ja puheenvuorojaan sekä eduskunnan istumajärjestystä." },
+  { property: "og:title", content: "Kansanedustajat – Välihuuto" },
+  { property: "og:description", content: "Selaa hallituksen kansanedustajia, heidän välihuutojaan ja puheenvuorojaan sekä eduskunnan istumajärjestystä." },
+  { property: "og:type", content: "website" },
+  { name: "twitter:card", content: "summary" },
+];
 
 export const loader = async ({ request }: { request: Request }) => {
   const baseURL = process.env.INTERNAL_BACKEND_API_URL;
@@ -22,7 +30,6 @@ export const loader = async ({ request }: { request: Request }) => {
 };
 
 export default function Index() {
-  useEffect(() => { document.title = "Kansanedustajat"; }, []);
 
   const { members, seating } = useLoaderData();
 
