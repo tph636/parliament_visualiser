@@ -7,6 +7,20 @@
   flex-direction: column;
   align-items: stretch;
 }
+.menu-back {
+  display: block;
+  padding: 12px;
+  margin: 18px 10px 0 10px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #2e2e2e;
+  font-weight: 500;
+  font-size: 1.08em;
+  letter-spacing: 0.01em;
+}
+.menu-back:hover {
+  background: #e9e7e3;
+}
 .menu ul {
   list-style: none;
   padding: 10px;

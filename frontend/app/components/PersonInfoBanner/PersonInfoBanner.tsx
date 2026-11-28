@@ -1,6 +1,4 @@
-import { Link, useSearchParams } from "react-router";
 import "./PersonInfoBanner.css";
-import { withGovernmentSearch } from "../../api";
 import type { Member } from "../../types/Member";
 
 type PersonInfoProps = {
@@ -8,18 +6,8 @@ type PersonInfoProps = {
 };
 
 const PersonInfo = ({ member }: PersonInfoProps) => {
-  const [searchParams] = useSearchParams();
-
   return (
     <div className="member-section">
-      <div className="member-back-row">
-        <Link
-          className="member-back"
-          to={withGovernmentSearch("/kansanedustajat", searchParams)}
-        >
-          ← Takaisin kansanedustajiin
-        </Link>
-      </div>
       <div className="member-info">
         {member.image ? (
           <img

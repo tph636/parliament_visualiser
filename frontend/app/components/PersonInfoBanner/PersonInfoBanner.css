@@ -5,24 +5,6 @@
   background-color: #006548;
 }
 
-.member-back-row {
-  max-width: 1100px;
-  margin: 0 auto 0.5rem;
-  padding: 0 1rem;
-  box-sizing: border-box;
-}
-
-.member-back {
-  color: rgba(255, 255, 255, 0.85);
-  text-decoration: none;
-  font-size: 0.95rem;
-}
-
-.member-back:hover {
-  color: white;
-  text-decoration: underline;
-}
-
 .member-info {
   max-width: 1100px;
   margin: 0 auto;

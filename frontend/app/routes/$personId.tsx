@@ -59,7 +59,7 @@ export default function MemberPage() {
 
       <div className="main-content">
         <div className="main-content__menu">
-          <Menu items={menuItems} />
+          <Menu items={menuItems} backTo="/kansanedustajat" />
           <GovernmentSelector onlySlugs={member.government_slugs} />
         </div>
 

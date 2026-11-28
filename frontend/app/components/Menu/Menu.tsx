@@ -10,13 +10,20 @@ export interface MenuItem {
 
 interface MenuProps {
   items: MenuItem[];
+  // When given, a "Takaisin" link is shown above the menu items
+  backTo?: string;
 }
 
-export default function Menu({ items }: MenuProps): React.JSX.Element {
+export default function Menu({ items, backTo }: MenuProps): React.JSX.Element {
   const [searchParams] = useSearchParams();
 
   return (
     <nav className="menu">
+      {backTo && (
+        <Link className="menu-back" to={withGovernmentSearch(backTo, searchParams)}>
+          ← Takaisin
+        </Link>
+      )}
       <ul>
         {items.map(({ name, path }, index) => (
           <li key={index}>
