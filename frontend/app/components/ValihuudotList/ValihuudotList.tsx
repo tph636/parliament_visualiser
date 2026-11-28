@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import ReactPaginate from "react-paginate";
 import { useSearchParams } from "react-router";
 import "./ValihuudotList.css";
@@ -28,27 +28,15 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
   const [pageCount, setPageCount] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState<number>(0);
 
-  // The speech shown while hovering a row, positioned relative to the list
-  const [hovered, setHovered] = useState<{ entry: ValihuutoEntry; top: number; left: number } | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  // Closing is delayed briefly so the tooltip can be kept open by moving
-  // the mouse onto it (e.g. to scroll a long speech)
-  const closeTimer = useRef<number | undefined>(undefined);
-
-  const cancelClose = () => window.clearTimeout(closeTimer.current);
-  const scheduleClose = () => {
-    cancelClose();
-    closeTimer.current = window.setTimeout(() => setHovered(null), 200);
-  };
-
-  useEffect(() => cancelClose, []);
+  // The speech opened by clicking a linked row
+  const [selected, setSelected] = useState<ValihuutoEntry | null>(null);
 
   const itemsPerPage = 10;
 
   // Reset currentPage when personId changes
   useEffect(() => {
     setCurrentPage(0);
+    setSelected(null);
   }, [personId]);
 
   useEffect(() => {
@@ -73,27 +61,18 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
   }, [personId, currentPage, searchParams]);
 
   const handlePageClick = ({ selected }) => {
+    setSelected(null);
     setCurrentPage(selected);
   };
 
-  const showSpeechTooltip = (entry: ValihuutoEntry, event: React.MouseEvent<HTMLTableRowElement>) => {
-    if (!entry.speech_id || !containerRef.current) return;
-
-    cancelClose();
-
-    const containerRect = containerRef.current.getBoundingClientRect();
-
-    // The tooltip appears right below the mouse cursor
-    setHovered({
-      entry,
-      top: event.clientY - containerRect.top + 16,
-      left: event.clientX - containerRect.left
-    });
+  const toggleSpeech = (entry: ValihuutoEntry) => {
+    if (!entry.speech_id) return;
+    setSelected((current) => (current === entry ? null : entry));
   };
 
   return (
 
-    <div className="valihuudot-container" ref={containerRef}>
+    <div className="valihuudot-container">
       <table className="valihuudot-table">
         <thead>
           <tr>
@@ -119,9 +98,15 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
               {valihuudot.map((entry, index) => (
                 <tr
                   key={index}
-                  onMouseEnter={(e) => showSpeechTooltip(entry, e)}
-                  onMouseLeave={scheduleClose}
-                  className={entry.speech_id ? "linked-row" : undefined}
+                  onClick={() => toggleSpeech(entry)}
+                  className={
+                    entry.speech_id
+                      ? selected === entry
+                        ? "linked-row selected-row"
+                        : "linked-row"
+                      : undefined
+                  }
+                  aria-expanded={selected === entry}
                 >
                   <td>{entry.date.split("T")[0]}</td>
                   <td>{entry.valihuuto}</td>
@@ -138,24 +123,28 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
         </tbody>
       </table>
 
-      {hovered && (
-        <div
-          className="speech-tooltip"
-          onMouseEnter={cancelClose}
-          onMouseLeave={scheduleClose}
-          style={{
-            top: `${hovered.top}px`,
-            left: `${hovered.left}px`
-          }}
-        >
-          <p className="speech-tooltip__title">Keskeytetty puheenvuoro</p>
-          <p className="speech-tooltip__speaker">
-            {hovered.entry.speech_firstname} {hovered.entry.speech_lastname}
-            {" · "}
-            {hovered.entry.speech_date_formatted}
-          </p>
-          <div className="speech-tooltip__content">
-            {hovered.entry.speech_content}
+      {selected && (
+        <div className="speech-panel">
+          <div className="speech-panel__header">
+            <div>
+              <p className="speech-panel__title">Keskeytetty puheenvuoro</p>
+              <p className="speech-panel__speaker">
+                {selected.speech_firstname} {selected.speech_lastname}
+                {" · "}
+                {selected.speech_date_formatted}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="speech-panel__close"
+              onClick={() => setSelected(null)}
+              aria-label="Sulje puheenvuoro"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="speech-panel__content">
+            {selected.speech_content}
           </div>
         </div>
       )}

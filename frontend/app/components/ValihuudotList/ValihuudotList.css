@@ -5,30 +5,36 @@
   line-height: 1.6;
   padding: 30px;
   box-sizing: border-box;
-  /* Anchor for the speech tooltip */
-  position: relative;
 }
 
-/* Rows with a linked speech show it on hover */
+/* Rows with a linked speech open it on click */
 .valihuudot-table tbody tr.linked-row {
-  cursor: help;
+  cursor: pointer;
 }
 
-/* The speech the hovered välihuuto interrupted */
-.speech-tooltip {
-  position: absolute;
-  z-index: 10;
-  transform: translateX(-50%);
-  width: min(480px, 90%);
-  background-color: white;
+.valihuudot-table tbody tr.linked-row:hover td,
+.valihuudot-table tbody tr.selected-row td {
+  background-color: #f4f1fb;
+}
+
+/* The speech opened by clicking a linked row */
+.speech-panel {
+  margin-top: 1.5rem;
+  background: #f8f7fc;
   border: 1.5px solid #ece8f6;
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(55,49,81,0.15);
   padding: 14px 18px;
   box-sizing: border-box;
 }
 
-.speech-tooltip__title {
+.speech-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.speech-panel__title {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
@@ -37,14 +43,28 @@
   letter-spacing: 0.04em;
 }
 
-.speech-tooltip__speaker {
+.speech-panel__speaker {
   margin: 4px 0 8px 0;
   font-weight: 600;
   color: #373151;
 }
 
-.speech-tooltip__content {
-  max-height: 260px;
+.speech-panel__close {
+  border: none;
+  background: transparent;
+  color: #7c6fb0;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.speech-panel__close:hover {
+  background: #ece8f6;
+}
+
+.speech-panel__content {
+  max-height: 420px;
   overflow-y: auto;
   font-size: 14px;
   color: #444;
