@@ -32,6 +32,18 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
   const [hovered, setHovered] = useState<{ entry: ValihuutoEntry; top: number; left: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Closing is delayed briefly so the tooltip can be kept open by moving
+  // the mouse onto it (e.g. to scroll a long speech)
+  const closeTimer = useRef<number | undefined>(undefined);
+
+  const cancelClose = () => window.clearTimeout(closeTimer.current);
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setHovered(null), 200);
+  };
+
+  useEffect(() => cancelClose, []);
+
   const itemsPerPage = 10;
 
   // Reset currentPage when personId changes
@@ -66,6 +78,8 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
 
   const showSpeechTooltip = (entry: ValihuutoEntry, event: React.MouseEvent<HTMLTableRowElement>) => {
     if (!entry.speech_id || !containerRef.current) return;
+
+    cancelClose();
 
     const containerRect = containerRef.current.getBoundingClientRect();
     const rowRect = event.currentTarget.getBoundingClientRect();
@@ -106,7 +120,7 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
                 <tr
                   key={index}
                   onMouseEnter={(e) => showSpeechTooltip(entry, e)}
-                  onMouseLeave={() => setHovered(null)}
+                  onMouseLeave={scheduleClose}
                   className={entry.speech_id ? "linked-row" : undefined}
                 >
                   <td>{entry.date.split("T")[0]}</td>
@@ -127,6 +141,8 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
       {hovered && (
         <div
           className="speech-tooltip"
+          onMouseEnter={cancelClose}
+          onMouseLeave={scheduleClose}
           style={{
             top: `${hovered.top}px`,
             left: `${hovered.left}px`
