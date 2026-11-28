@@ -66,19 +66,23 @@ export default function PartyValihuutoChart({
 
   return (
     <div className="party-chart-container">
-      <div className="party-chart-header">
-        <h2 className="party-chart-title">Välihuudot puolueittain</h2>
+      <h2 className="party-chart-title">Välihuudot puolueittain</h2>
 
-        <button
-          className="party-chart-toggle"
-          onClick={() =>
-            setMode((prev) => (prev === "total" ? "average" : "total"))
-          }
-        >
-          {mode === "total"
-            ? "Näytä välihuudot / edustaja"
-            : "Näytä välihuudot yhteensä"}
-        </button>
+      <div className="party-chart-toggle" role="group" aria-label="Näytettävä arvo">
+        {(
+          [
+            ["total", "Yhteensä"],
+            ["average", "Per edustaja"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            className={mode === value ? "active" : ""}
+            onClick={() => setMode(value)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       <Bar data={data} options={options} />

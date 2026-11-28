@@ -66,19 +66,23 @@ export default function PartySpeechChart({
 
   return (
     <div className="party-speech-chart-container">
-      <div className="party-speech-chart-header">
-        <h2 className="party-speech-chart-title">Puheet puolueittain</h2>
+      <h2 className="party-speech-chart-title">Puheet puolueittain</h2>
 
-        <button
-          className="party-speech-chart-toggle"
-          onClick={() =>
-            setMode((prev) => (prev === "total" ? "average" : "total"))
-          }
-        >
-          {mode === "total"
-            ? "Näytä puheenvuorot / edustaja"
-            : "Näytä puheenvuorot yhteensä"}
-        </button>
+      <div className="party-speech-chart-toggle" role="group" aria-label="Näytettävä arvo">
+        {(
+          [
+            ["total", "Yhteensä"],
+            ["average", "Per edustaja"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            className={mode === value ? "active" : ""}
+            onClick={() => setMode(value)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       <Bar data={data} options={options} />

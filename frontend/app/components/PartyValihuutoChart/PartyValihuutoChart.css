@@ -9,21 +9,22 @@
   align-items: stretch;
 }
 
-.party-chart-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
 .party-chart-title {
   font-size: 1.6rem;
   font-weight: 600;
   color: #333;
+
+  margin-bottom: 0.6rem;
 }
 
 .party-chart-toggle {
-  padding: 0.5rem 1rem;
+  display: flex;
+  gap: 6px;
+  margin-bottom: 0.8rem;
+}
+
+.party-chart-toggle button {
+  padding: 0.5rem 0.9rem;
   background: #eee;
   border: none;
   border-radius: 6px;
@@ -32,8 +33,13 @@
   transition: background 0.2s ease;
 }
 
-.party-chart-toggle:hover {
+.party-chart-toggle button:hover {
   background: #ddd;
+}
+
+.party-chart-toggle button.active {
+  background: #2e2e2e;
+  color: white;
 }
 
 .party-chart-container canvas {
