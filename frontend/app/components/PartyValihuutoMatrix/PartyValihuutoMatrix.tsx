@@ -182,10 +182,8 @@ export default function PartyValihuutoMatrix({
       </div>
 
       <p className="party-matrix-hint">
-        Rivi = välihuutajan puolue, sarake = keskeytetyn puheenvuoron pitäjän
-        puolue. Tummempi sävy tarkoittaa enemmän välihuutoja.{" "}
-        {mode === "per-speech" &&
-          "Arvot ovat välihuudot suhteessa puolueen pitämiin puheenvuoroihin, joten myös pienet puolueet ovat vertailukelpoisia."}
+        Rivi huutaa, sarake saa. Tummempi = enemmän.
+        {mode === "per-speech" && " Pienet puolueet huomioidaan suhteessa puheenvuorojen määrään."}
       </p>
 
       <div className="party-matrix-canvas">
