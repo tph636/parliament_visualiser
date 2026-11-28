@@ -82,12 +82,12 @@ const ValihuudotList = ({ personId }: ValihuudotListProps) => {
     cancelClose();
 
     const containerRect = containerRef.current.getBoundingClientRect();
-    const rowRect = event.currentTarget.getBoundingClientRect();
 
+    // The tooltip appears right below the mouse cursor
     setHovered({
       entry,
-      top: rowRect.bottom - containerRect.top + 8,
-      left: rowRect.left - containerRect.left + rowRect.width / 2
+      top: event.clientY - containerRect.top + 16,
+      left: event.clientX - containerRect.left
     });
   };
 
