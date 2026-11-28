@@ -57,8 +57,9 @@
 .speech-panel__content {
   max-height: 420px;
   overflow-y: auto;
-  font-size: 14px;
-  color: #444;
+  font-size: 16px;
+  line-height: 1.7;
+  color: #333;
   white-space: pre-line;
 }
 
