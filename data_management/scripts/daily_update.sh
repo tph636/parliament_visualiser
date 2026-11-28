@@ -1,6 +1,8 @@
 #!/bin/bash
 # Daily data update, run by cron. Fetches new PTK documents, refreshes the
-# current seating and rosters, and processes documents not yet in the database.
+# seating and rosters, and processes documents not yet in the database.
+# Steps fail independently: one broken step (e.g. a transient API error)
+# does not skip the rest of the update.
 set -e
 cd /app
 
@@ -9,15 +11,20 @@ if [ -f /app/cron.env ]; then
     . /app/cron.env
 fi
 
+. /app/scripts/update_step.sh
+
 echo "=== Daily update started: $(date -Is) ==="
 
-python main.py download_documents
-python main.py update_seating_of_parliament
-python main.py update_seating_plan
-python main.py update_new_members
-python main.py update_valihuudot
-python main.py update_speeches
-python main.py update_government_members
-python main.py download_images
+UPDATE_FAILED=0
+
+update_step download_documents
+update_step update_seating_of_parliament
+update_step update_seating_plan
+update_step update_new_members
+update_step update_valihuudot
+update_step update_speeches
+update_step update_government_members
+update_step download_images
 
 echo "=== Daily update finished: $(date -Is) ==="
+exit $UPDATE_FAILED

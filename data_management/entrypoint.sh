@@ -37,32 +37,25 @@ fi
 if [ "$NEED_INIT" = "1" ]; then
     echo "Started initialization."
 
-    echo "Updating governments table..."
-    python main.py update_governments
+    # Init steps fail independently: a transient API error must not abort the
+    # remaining steps or the cron start. The next container restart retries
+    # everything still missing (all steps are idempotent/resumable).
+    . /app/scripts/update_step.sh
+    UPDATE_FAILED=0
 
-    echo "Loading seating plans..."
-    python main.py update_seating_plan
+    update_step update_governments
+    update_step update_seating_plan
+    update_step download_documents
+    update_step update_seating_of_parliament
+    update_step update_member_of_parliament
+    update_step update_valihuudot
+    update_step update_speeches
+    update_step update_government_members
+    update_step download_images
 
-    echo "Downloading parliamentary documents..."
-    python main.py download_documents
-
-    echo "Updating Postgres update_seating_of_parliament..."
-    python main.py update_seating_of_parliament
-
-    echo "Updating Postgres update_member_of_parliament (full scan)..."
-    python main.py update_member_of_parliament
-
-    echo "Updating Postgres update_valihuudot..."
-    python main.py update_valihuudot
-
-    echo "Updating Postgres update_speeches..."
-    python main.py update_speeches
-
-    echo "Updating Postgres update_government_members..."
-    python main.py update_government_members
-
-    echo "Downloading member images..."
-    python main.py download_images
+    if [ "$UPDATE_FAILED" = "1" ]; then
+        echo "!!! Some initialization steps failed; the daily cron will retry them."
+    fi
 
     echo "Finished initialization."
 else

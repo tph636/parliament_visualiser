@@ -65,8 +65,13 @@ def download_year(year, documents_root):
                     found_end = True
                     continue
                 file_path = os.path.join(folder, f"PTK-{number}+{year}-vp.pdf")
-                with open(file_path, "wb") as file:
+                # Write through a temp file and rename atomically: an
+                # interrupted run must never leave a truncated PDF that
+                # looks complete on disk and fails to parse forever.
+                tmp_path = file_path + ".tmp"
+                with open(tmp_path, "wb") as file:
                     file.write(content)
+                os.replace(tmp_path, file_path)
                 print(f"Downloaded: {file_path}")
 
             if found_end:
