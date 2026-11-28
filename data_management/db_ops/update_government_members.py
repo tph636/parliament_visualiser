@@ -63,10 +63,14 @@ def main(args=None):
             minister BOOLEAN NOT NULL DEFAULT FALSE,
             seat_number INTEGER,
             image TEXT,
+            valihuuto_count INTEGER NOT NULL DEFAULT 0,
+            speech_count INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (government_id, person_id)
         )
     """
     )
+    cursor.execute("ALTER TABLE government_members ADD COLUMN IF NOT EXISTS valihuuto_count INTEGER NOT NULL DEFAULT 0")
+    cursor.execute("ALTER TABLE government_members ADD COLUMN IF NOT EXISTS speech_count INTEGER NOT NULL DEFAULT 0")
 
     today = datetime.date.today()
     current = current_government()
@@ -148,6 +152,49 @@ def main(args=None):
             inserted += 1
 
         print(f"{government['name']}: {inserted} members")
+
+    # Speaker indexes keep the per-member count refresh fast
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS speeches_speaker_gov_idx ON speeches (firstname, lastname, government_id)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS valihuudot_speaker_gov_idx ON valihuudot (firstname, lastname, government_id)"
+    )
+
+    # Precomputed counts keep the member list endpoint fast (the API serves
+    # them straight from these columns instead of aggregating every request).
+    cursor.execute(
+        """
+        UPDATE government_members gm
+        SET valihuuto_count = COALESCE(sub.n, 0)
+        FROM (
+            SELECT government_id, firstname, lastname,
+                   COUNT(DISTINCT valihuuto) AS n
+            FROM valihuudot
+            GROUP BY government_id, firstname, lastname
+        ) sub
+        WHERE sub.government_id = gm.government_id
+          AND sub.firstname = gm.firstname
+          AND sub.lastname = gm.lastname
+    """
+    )
+    cursor.execute(
+        """
+        UPDATE government_members gm
+        SET speech_count = COALESCE(sub.n, 0)
+        FROM (
+            SELECT government_id, firstname, lastname,
+                   COUNT(*) AS n
+            FROM speeches
+            GROUP BY government_id, firstname, lastname
+        ) sub
+        WHERE sub.government_id = gm.government_id
+          AND sub.firstname = gm.firstname
+          AND sub.lastname = gm.lastname
+    """
+    )
+    cursor.execute("UPDATE government_members SET valihuuto_count = 0 WHERE valihuuto_count IS NULL")
+    cursor.execute("UPDATE government_members SET speech_count = 0 WHERE speech_count IS NULL")
 
     conn.commit()
     cursor.close()

@@ -49,14 +49,14 @@ if [ "$NEED_INIT" = "1" ]; then
     echo "Updating Postgres update_member_of_parliament (full scan)..."
     python main.py update_member_of_parliament
 
-    echo "Updating Postgres update_government_members..."
-    python main.py update_government_members
-
     echo "Updating Postgres update_valihuudot..."
     python main.py update_valihuudot
 
     echo "Updating Postgres update_speeches..."
     python main.py update_speeches
+
+    echo "Updating Postgres update_government_members..."
+    python main.py update_government_members
 
     echo "Downloading member images..."
     python main.py download_images
