@@ -192,13 +192,18 @@ export default function PartyValihuutoMatrix({
       <div className="party-matrix-toggle" role="group" aria-label="Näytettävä arvo">
         {(
           [
-            ["total", "Yhteensä"],
-            ["per-member", "Per jäsen"],
-            ["rate", "Suhteutettu"],
+            ["total", "Yhteensä", "Välihuutojen kokonaismäärä"],
+            ["per-member", "Per jäsen", "Välihuudot suhteessa huutajapuolueen jäsenten määrään"],
+            [
+              "rate",
+              "Per jäsen-puheenvuoro",
+              "Välihuudot suhteessa sekä huutajapuolueen jäsenten määrään että keskeytetyn puolueen puheenvuorojen määrään",
+            ],
           ] as const
-        ).map(([value, label]) => (
+        ).map(([value, label, explanation]) => (
           <button
             key={value}
+            title={explanation}
             className={mode === value ? "active" : ""}
             onClick={() => setMode(value)}
           >
