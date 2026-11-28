@@ -59,8 +59,8 @@ describe("/api/governments and government filtering", () => {
   it("should default to the current government", async () => {
     const response = await supertest(app).get("/api/member_of_parliament/2");
     expect(response.statusCode).toBe(200);
-    expect(response.body.valihuuto_count).toBe("1");
-    expect(response.body.speech_count).toBe("1");
+    expect(response.body.valihuuto_count).toBe(1);
+    expect(response.body.speech_count).toBe(1);
   });
 
   it("should filter members by government", async () => {

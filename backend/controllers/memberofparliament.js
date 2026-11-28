@@ -7,6 +7,7 @@ memberOfParliamentRouter.get('', async (request, response) => {
   try {
     const government = await resolveGovernment(request.query.government);
 
+    // Counts are precomputed into government_members by the data pipeline
     const members = await fetchAll(`
       SELECT
         gm.person_id,
@@ -17,37 +18,14 @@ memberOfParliamentRouter.get('', async (request, response) => {
         gm.party_color,
         gm.image,
         gm.seat_number,
+        gm.valihuuto_count,
+        gm.speech_count,
         m.birth_year,
-        m.parliament_group,
-
-        COUNT(DISTINCT v.valihuuto) AS valihuuto_count,
-        COUNT(DISTINCT s.id) AS speech_count
-
+        m.parliament_group
       FROM government_members gm
       LEFT JOIN member_of_parliament m
         ON m.person_id = gm.person_id
-      LEFT JOIN valihuudot v
-        ON v.firstname = gm.firstname
-       AND v.lastname = gm.lastname
-       AND v.government_id = gm.government_id
-      LEFT JOIN speeches s
-        ON s.firstname = gm.firstname
-       AND s.lastname = gm.lastname
-       AND s.government_id = gm.government_id
-
       WHERE gm.government_id = $1
-
-      GROUP BY
-        gm.person_id,
-        gm.lastname,
-        gm.firstname,
-        gm.minister,
-        gm.party,
-        gm.party_color,
-        gm.image,
-        gm.seat_number,
-        m.birth_year,
-        m.parliament_group
     `, [government.id]);
 
     const updatedMembers = members.map(member => ({
@@ -110,33 +88,15 @@ memberOfParliamentRouter.get('/:person_id', async (request, response) => {
         gm.image,
         gm.seat_number,
         (gm.person_id IS NOT NULL) AS in_government,
-
-        COUNT(DISTINCT v.valihuuto) AS valihuuto_count,
-        COUNT(DISTINCT s.id) AS speech_count
+        gm.valihuuto_count,
+        gm.speech_count
 
       FROM member_of_parliament m
       LEFT JOIN government_members gm
         ON gm.person_id = m.person_id
        AND gm.government_id = $2
-      LEFT JOIN valihuudot v
-        ON v.firstname = m.firstname
-       AND v.lastname = m.lastname
-       AND v.government_id = $2
-      LEFT JOIN speeches s
-        ON s.firstname = m.firstname
-       AND s.lastname = m.lastname
-       AND s.government_id = $2
 
       WHERE m.person_id = $1
-
-      GROUP BY
-        m.person_id,
-        gm.person_id,
-        gm.party,
-        gm.party_color,
-        gm.minister,
-        gm.image,
-        gm.seat_number
     `, [person_id, government.id]);
 
     if (!member) {
@@ -168,8 +128,8 @@ memberOfParliamentRouter.get('/:person_id', async (request, response) => {
       image: member.image,
       seat_number: member.seat_number,
 
-      valihuuto_count: member.valihuuto_count,
-      speech_count: member.speech_count,
+      valihuuto_count: member.valihuuto_count || 0,
+      speech_count: member.speech_count || 0,
     };
 
     response.json(updatedMember);

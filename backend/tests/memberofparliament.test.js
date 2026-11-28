@@ -86,8 +86,8 @@ describe("/api/member_of_parliament", () => {
       expect(response.statusCode).toBe(200);
       expect(response.body.firstname).toBe("Anna");
       expect(response.body.lastname).toBe("Korhonen");
-      expect(response.body.valihuuto_count).toBe("1");
-      expect(response.body.speech_count).toBe("2");
+      expect(response.body.valihuuto_count).toBe(1);
+      expect(response.body.speech_count).toBe(2);
     });
 
     it("should return 404 for non-existing member", async () => {

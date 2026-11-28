@@ -28,6 +28,8 @@ async function createGovernmentMembersTable(client) {
       minister BOOLEAN NOT NULL DEFAULT FALSE,
       seat_number INTEGER,
       image TEXT,
+      valihuuto_count INTEGER NOT NULL DEFAULT 0,
+      speech_count INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (government_id, person_id)
     );
   `;
@@ -141,7 +143,12 @@ async function populateGovernments(client) {
 }
 
 async function populateGovernmentMembers(client) {
-  // All four members sit in both governments; the current government has seats.
+  // All four members sit in both governments; the current government has
+  // seats. Counts mirror what the data pipeline precomputes.
+  const counts = {
+    1: { 1: [0, 1], 2: [1, 0], 3: [0, 0], 4: [0, 0] },
+    2: { 1: [1, 2], 2: [1, 1], 3: [1, 1], 4: [0, 0] }
+  };
   const members = [
     { person_id: 1, firstname: 'Anna', lastname: 'Korhonen', party: 'vihr', party_color: 'lightgreen', minister: false },
     { person_id: 2, firstname: 'Mikko', lastname: 'Laine', party: 'sd', party_color: 'red', minister: true },
@@ -151,11 +158,13 @@ async function populateGovernmentMembers(client) {
 
   for (const governmentId of [1, 2]) {
     for (const [index, member] of members.entries()) {
+      const [valihuudot, speeches] = counts[governmentId][member.person_id];
       await client.query(`
         INSERT INTO government_members (
           government_id, person_id, firstname, lastname,
-          party, party_color, minister, seat_number, image
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+          party, party_color, minister, seat_number, image,
+          valihuuto_count, speech_count
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         ON CONFLICT DO NOTHING
       `, [
         governmentId,
@@ -166,7 +175,9 @@ async function populateGovernmentMembers(client) {
         member.party_color,
         member.minister,
         governmentId === 2 ? 101 + index : null,
-        `${member.firstname.toLowerCase()}.jpg`
+        `${member.firstname.toLowerCase()}.jpg`,
+        valihuudot,
+        speeches
       ]);
     }
   }
