@@ -19,9 +19,12 @@ class Speech:
 
 
 def clean_speech_content(content):
-    """Removes PTK pattern, square brackets content, and fixes hyphenated words in speech content."""
+    """Removes the PTK pattern and fixes hyphenated words in speech content.
+
+    Bracketed interjections are kept inline: they show when a välihuuto
+    happened during the speech.
+    """
     content = re.sub(r'(\w+)-\s+(\w+)', r'\1\2', content)
-    content = re.sub(r'\[.*?\]', '', content)
     ptk_pattern = re.compile(r'Pöytäkirja PTK \d{1,3}/\d{4} vp')
     content = ptk_pattern.sub('', content)
     return ' '.join(content.split())
