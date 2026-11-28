@@ -1,7 +1,7 @@
 .searchbar-wrapper {
   background-color: white;
-  box-shadow: 0 4px 16px rgba(55,49,81,0.07);
-  border: 1.5px solid #ece8f6;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+  border: 1.5px solid #dcdad6;
   line-height: 1.6;
   padding: 20px;
   width: 100%;
@@ -25,13 +25,13 @@
 
 .searchbar-input:focus {
   outline: none;
-  border-color: #0077cc;
+  border-color: #3d3d3d;
 }
 
 .searchbar-button {
   padding: 10px 18px;
   font-size: 16px;
-  background-color: #0077cc;
+  background-color: #3d3d3d;
   color: white;
   border: none;
   border-radius: 6px;
@@ -40,7 +40,7 @@
 }
 
 .searchbar-button:hover {
-  background-color: #005fa3;
+  background-color: #2a2a2a;
 }
 
 .searchbar-loading {
@@ -58,8 +58,8 @@
   background: #f8f8f8;
   border-radius: 6px;
   margin-bottom: 12px;
-  border: 1px solid #ece8f6;
-  box-shadow: 0 2px 8px rgba(55,49,81,0.05);
+  border: 1px solid #dcdad6;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
 }
 
 .speech-date {
@@ -72,8 +72,8 @@
 .speech-valihuudot {
   margin-top: 10px;
   padding: 10px 14px;
-  background: #f4f1fb;
-  border: 1px solid #ece8f6;
+  background: #e9e7e3;
+  border: 1px solid #dcdad6;
   border-radius: 6px;
 }
 
@@ -81,7 +81,7 @@
   margin: 0 0 6px 0;
   font-size: 13px;
   font-weight: 600;
-  color: #7c6fb0;
+  color: #756f66;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -116,7 +116,7 @@
 }
 
 .pagination li.active {
-  background-color: #0077cc;
+  background-color: #3d3d3d;
   color: white;
 }
 

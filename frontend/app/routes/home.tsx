@@ -24,8 +24,8 @@ export default function Index(): JSX.Element {
         <div
           style={{
             backgroundColor: "white",
-            boxShadow: "0 4px 16px rgba(55,49,81,0.07)",
-            border: "1.5px solid #ece8f6",
+            boxShadow: "0 4px 16px rgba(0,0,0,0.06)",
+            border: "1.5px solid #dcdad6",
             lineHeight: 1.6,
             padding: 30,
           }}

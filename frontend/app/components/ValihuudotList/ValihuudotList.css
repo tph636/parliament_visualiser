@@ -1,7 +1,7 @@
 .valihuudot-container {
   background-color: white;
-  box-shadow: 0 4px 16px rgba(55,49,81,0.07);
-  border: 1.5px solid #ece8f6;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+  border: 1.5px solid #dcdad6;
   line-height: 1.6;
   padding: 30px;
   box-sizing: border-box;
@@ -14,14 +14,14 @@
 
 .valihuudot-table tbody tr.linked-row:hover td,
 .valihuudot-table tbody tr.selected-row td {
-  background-color: #f4f1fb;
+  background-color: #e9e7e3;
 }
 
 /* The speech opened by clicking a linked row */
 .speech-panel {
   margin-top: 1.5rem;
-  background: #f8f7fc;
-  border: 1.5px solid #ece8f6;
+  background: #f7f6f3;
+  border: 1.5px solid #dcdad6;
   border-radius: 8px;
   padding: 14px 18px;
   box-sizing: border-box;
@@ -37,13 +37,13 @@
 .speech-panel__speaker {
   margin: 4px 0 8px 0;
   font-weight: 600;
-  color: #373151;
+  color: #2e2e2e;
 }
 
 .speech-panel__close {
   border: none;
   background: transparent;
-  color: #7c6fb0;
+  color: #756f66;
   font-size: 16px;
   cursor: pointer;
   padding: 2px 6px;
@@ -51,7 +51,7 @@
 }
 
 .speech-panel__close:hover {
-  background: #ece8f6;
+  background: #dcdad6;
 }
 
 .speech-panel__content {
@@ -81,7 +81,7 @@
 }
 
 .pagination li.active {
-  background-color: #0077cc;
+  background-color: #3d3d3d;
   color: white;
 }
 

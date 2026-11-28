@@ -1,7 +1,7 @@
 .government-selector {
   width: 240px;
-  box-shadow: 0 4px 16px rgba(55,49,81,0.07);
-  border: 1.5px solid #ece8f6;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+  border: 1.5px solid #dcdad6;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -20,7 +20,7 @@
   padding: 10px 12px;
   border-radius: 8px;
   text-decoration: none;
-  color: #372f51;
+  color: #2e2e2e;
   font-weight: 500;
   font-size: 1.0em;
   letter-spacing: 0.01em;
@@ -29,18 +29,18 @@
 .government-selector__dates {
   font-size: 0.8em;
   font-weight: 400;
-  color: #7a7392;
+  color: #7a7670;
 }
 .government-selector a:hover,
 .government-selector a:focus {
-  background: #e3def7;
-  color: #4b3fa7;
-  box-shadow: 0 2px 8px rgba(76, 63, 167, 0.07);
+  background: #e9e7e3;
+  color: #1f1f1f;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
   outline: none;
 }
 .government-selector a.active {
-  background: #d1c8f6;
-  color: #2d255c;
+  background: #dcd9d3;
+  color: #111111;
 }
 @media (max-width: 550px) {
   .government-selector {

@@ -1,8 +1,8 @@
 .party-chart-container {
   padding: 32px;
   margin-bottom: 10px;
-  box-shadow: 0 4px 16px rgba(55,49,81,0.07);
-  border: 1.5px solid #ece8f6;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+  border: 1.5px solid #dcdad6;
   height: fit-content;
   display: flex;
   flex-direction: column;
