@@ -3,7 +3,7 @@ import Menu from "../components/Menu/Menu";
 import GovernmentSelector from "../components/GovernmentSelector/GovernmentSelector";
 import PartyValihuutoChart from "../components/PartyValihuutoChart/PartyValihuutoChart";
 import PartySpeechChart from "../components/PartySpeechChart/PartySpeechChart";
-import PartyValihuutoMatrix from "../components/PartyValihuutoMatrix/PartyValihuutoMatrix";
+import PartyValihuutoChord from "../components/PartyValihuutoChord/PartyValihuutoChord";
 import { governmentQuery } from "../api";
 import type { Party, PartyPair } from "../types/Party";
 
@@ -61,7 +61,7 @@ export default function Index() {
       <div className="main-content__content">
         <PartyValihuutoChart parties={valihuudot} />
         <PartySpeechChart parties={speeches} />
-        <PartyValihuutoMatrix pairs={matrix} />
+        <PartyValihuutoChord pairs={matrix} speeches={speeches} />
       </div>
     </div>
   );
