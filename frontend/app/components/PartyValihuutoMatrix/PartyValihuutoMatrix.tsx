@@ -31,9 +31,9 @@ function partyName(party: string): string {
   return PARTY_NAMES[party] || party;
 }
 
-// Sequential color scale for the heatmap: near-white -> deep green.
+// Sequential color scale for the heatmap: near-white -> deep terracotta.
 // Interpolates the three stops by t in [0, 1].
-const COLOR_STOPS = ["#f4f6f3", "#8cbfa9", "#0b4f38"];
+const COLOR_STOPS = ["#f7f3ee", "#dca765", "#8a3d20"];
 
 function heatColor(t: number): string {
   const stops = COLOR_STOPS.map((hex) => ({
