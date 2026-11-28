@@ -36,10 +36,6 @@ export default function GovernmentSelector(): React.JSX.Element {
           );
         })}
       </ul>
-      <p className="government-selector__note">
-        Menneiden hallitusten istumajärjestys on arvio, joka perustuu
-        eduskuntaryhmien paikkamääriin.
-      </p>
     </nav>
   );
 }

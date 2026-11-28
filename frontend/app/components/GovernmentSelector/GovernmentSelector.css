@@ -48,13 +48,6 @@
   background: #d1c8f6;
   color: #2d255c;
 }
-.government-selector__note {
-  margin: 6px 8px 2px 8px;
-  font-size: 0.75em;
-  color: #7a7392;
-  line-height: 1.4;
-}
-
 @media (max-width: 550px) {
   .government-selector {
     width: 100%;
