@@ -33,7 +33,7 @@ if [ "$NEED_INIT" = "1" ]; then
     echo "Started initialization."
 
     echo "Downloading parliamentary documents..."
-    python main.py download_documents_2025
+    python main.py download_documents
 
     echo "Updating Postgres update_seating_of_parliament..."
     python main.py update_seating_of_parliament
