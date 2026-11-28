@@ -1,0 +1,122 @@
+# AGENTS.md
+
+Guidance for AI coding agents working on this repository.
+
+## Project
+
+Visualization of Finnish Parliament (Eduskunta) data: seating plans, members,
+speeches (puheenvuorot) and interjections (välihuudot), organized by government
+(hallitus). All data comes from Eduskunta's official open data.
+
+## Architecture
+
+Four services (see `compose.dev.yaml` / `compose.prod.yaml`):
+
+| Service | Stack | Notes |
+|---|---|---|
+| `postgres` | postgres:16 | Data lives in the `postgres_data` volume |
+| `backend` | Node 20, Express | REST API under `/api`, serves member images from `/app/assets/images` |
+| `data_management` | Python 3.12 | Downloads documents, populates the DB, runs cron |
+| `frontend` | React Router v7 (SSR), Vite, Chart.js | react-router framework mode, `ssr: true` |
+| `nginx` | nginx:alpine | Production only: proxies `/` to frontend, `/api` and `/images` to backend |
+
+Shared assets (downloaded PTK PDFs and member images) are bind-mounted at
+`./shared_assets` — they persist on the host across container rebuilds and are
+never re-downloaded.
+
+## Running
+
+```bash
+./generate-template-envs.sh                    # prompts for DB credentials, writes env/*.env
+docker compose -f compose.dev.yaml up --build -d   # development (vite dev server, HMR)
+docker compose -f compose.prod.yaml up --build -d   # production (static build behind nginx)
+docker logs -f parliament_visualiser-data_management-1   # follow initial download
+```
+
+Development site: `localhost:3001`, API: `localhost:3000`.
+First start downloads ~740 PTK documents (2019–now) and takes ~15 minutes;
+`docker compose down` keeps the data (only `down -v` wipes it).
+
+## Data pipeline (data_management)
+
+Everything is invoked through `python main.py <command>`; the container's
+entrypoint runs the full init on first start, then cron keeps data fresh:
+daily 04:00 (`scripts/daily_update.sh`) and Sundays 03:00 (`scripts/weekly_update.sh`),
+Europe/Helsinki. Never make scripts non-idempotent — they run daily.
+
+- **Be polite to the Eduskunta API.** `avoindata.eduskunta.fi` JSON requests go
+  sequentially with pauses (`update_member_of_parliament` pages the member
+  table ~27 requests). PTK documents come from an S3 bucket and use a small
+  bounded pool (`download_documents.py`). Images are fetched with a short delay.
+- Documents already on disk are never re-downloaded; documents already in
+  `processed_documents` are never re-parsed.
+- The Eduskunta tables API returns columns in varying order — always resolve
+  indexes via `columnNames`, never hard-code them.
+- The legacy `avoindata.eduskunta.fi` API is scheduled to shut down at the end
+  of 2026; a migration to the new Eduskunta data API will be needed.
+
+### Governments
+
+Governments and their official term dates are configured in
+`data_management/db_ops/governments.py` (`GOVERNMENTS`). Adding a government
+there automatically extends document downloads, rosters and rosters' counts;
+no schema changes needed. Term intervals are half-open `[start, end)`; the
+sitting government has `end_date: None`.
+
+Key tables:
+- `governments` — the configured list
+- `mp_terms` — MP parliament-group membership periods (parsed from member XML)
+- `government_members` — roster per government, including precomputed
+  `valihuuto_count` / `speech_count` (the member endpoints read these directly;
+  keep them precomputed, do not aggregate 85k speeches per request)
+- `processed_documents` — incremental processing bookkeeping
+
+Historical seat numbers do not exist in the open data. For past governments the
+frontend renders an approximate party-based plan (vertical party bands in
+chamber order, widths proportional to member counts) instead of member names.
+The plan is the speaker's (flipped) view: political left appears on the right
+side of the screen. Party order for the bands lives in `PARTY_ORDER` in
+`Seatingplan.tsx`.
+
+## Government filtering
+
+The selected government is a URL search parameter `?hallitus=<slug>` (absent =
+current government). Loaders pass it to the API as `?government=`. When adding
+a page or component: read it with `governmentQuery(request)` /
+`governmentQueryFromParams(searchParams)` and keep it in links with
+`withGovernmentSearch(path, searchParams)` — all three live in `frontend/app/api.ts`.
+
+## Backend
+
+- Endpoints accept `?government=` and default to the current government;
+  unknown slug → 404 JSON.
+- Member counts come from `government_members`; keep queries fast.
+- Tests: `npm test` in `backend/` (Jest + testcontainers, requires a working
+  Docker daemon; each suite starts its own postgres:16 container). CI runs them
+  on push (`.github/workflows/testing.yml`). `tests/setup.js` defines the test
+  schema and sample data — keep it in sync with the real schema.
+- `sqlite3` was removed from dependencies as unused; do not add native deps
+  without checking they build in node:20-alpine.
+
+## Frontend
+
+- React Router v7 framework mode with SSR. Loaders always execute on the
+  server (also for client-side navigations, via single fetch) — they can use
+  `process.env.INTERNAL_BACKEND_API_URL`, which is only defined server-side.
+  Browser-side code must use `import.meta.env.VITE_BACKEND_API_URL`.
+- Loaders must tolerate the API returning non-JSON during the first
+  initialization: check `response.ok` and fall back to empty data instead of
+  crashing the page.
+- Frontend `tsc` is not clean (pre-existing errors in MemberDetails and the
+  party charts); `npm run build` is the reliable check, run it after changes.
+- The `seat_number` of a member may be `null` (past governments, members
+  without a seat). Member `image` may be `null` (no official picture) — render
+  a placeholder, not a broken image.
+
+## Conventions
+
+- UI copy is Finnish. Keep the existing visual style (Inter, soft violet
+  palette, card components); the sidebar menu is 240px wide.
+- Commit messages are short, in English, no co-author signatures. Never push.
+- Never read, print or commit the files in `env/` (credentials). They are
+  gitignored.
