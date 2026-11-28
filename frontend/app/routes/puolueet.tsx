@@ -15,12 +15,9 @@ export const loader = async ({ request }: { request: Request }) => {
     fetch(`${baseURL}/api/party/speeches${query}`)
   ]);
 
-  if (!valihuudotRes.ok || !speechesRes.ok) {
-    throw new Response("Failed to load party data", { status: 500 });
-  }
-
-  const valihuudot = await valihuudotRes.json();
-  const speeches = await speechesRes.json();
+  // Data may not be ready yet during the first initialization
+  const valihuudot = valihuudotRes.ok ? await valihuudotRes.json() : [];
+  const speeches = speechesRes.ok ? await speechesRes.json() : [];
 
   return { valihuudot, speeches };
 };

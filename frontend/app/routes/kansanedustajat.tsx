@@ -13,7 +13,8 @@ export const loader = async ({ request }: { request: Request }) => {
     `${baseURL}/api/member_of_parliament${governmentQuery(request)}`
   );
 
-  const members = await membersResponse.json();
+  // Data may not be ready yet during the first initialization
+  const members = membersResponse.ok ? await membersResponse.json() : [];
 
   return { members };
 };
