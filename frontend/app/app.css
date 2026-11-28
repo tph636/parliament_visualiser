@@ -35,6 +35,8 @@ header {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  position: sticky;
+  top: 10px;
 }
 
 /* Right side content container */

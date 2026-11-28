@@ -12,7 +12,6 @@ export default function GovernmentSelector(): React.JSX.Element {
 
   return (
     <nav className="government-selector">
-      <p className="government-selector__title">Hallitus</p>
       <ul>
         {governments.map((government) => {
           const isActive = selected ? government.slug === selected : government.is_current;
