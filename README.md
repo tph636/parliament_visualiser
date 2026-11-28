@@ -23,6 +23,16 @@ The `data_management` container initializes all data on first start and then kee
 
 All requests against the Eduskunta open data API are made sequentially with pauses in between; documents already downloaded and processed are never fetched or parsed twice.
 
+### Data sources and deprecation notice
+
+The data pipeline uses Eduskunta's official open data:
+
+- Member, seating and government data: `https://avoindata.eduskunta.fi/api/v1/...` (JSON/XML)
+- PTK plenary minutes (PDF): Eduskunta's public document store (`eduskunta-avoindata-documents-prod` S3 bucket)
+- Member pictures: `https://avoindata.eduskunta.fi/attachment/member/pictures/...`
+
+**Deprecation notice:** the legacy `avoindata.eduskunta.fi` API used by `data_management` is expected to be shut down around the end of 2026, when Eduskunta moves to its new open data API. When that happens, the download and parsing scripts in `data_management/db_ops/` and `data_management/asset_tools/` need to be migrated to the new API. The database schema, backend and frontend are independent of this and will keep working once the pipeline is migrated.
+
 # Docker Setup Guide
 
 This guide will help you set up and use the Docker environment for this project.

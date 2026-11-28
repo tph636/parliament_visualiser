@@ -52,8 +52,13 @@ Europe/Helsinki. Never make scripts non-idempotent — they run daily.
   `processed_documents` are never re-parsed.
 - The Eduskunta tables API returns columns in varying order — always resolve
   indexes via `columnNames`, never hard-code them.
-- The legacy `avoindata.eduskunta.fi` API is scheduled to shut down at the end
-  of 2026; a migration to the new Eduskunta data API will be needed.
+- The legacy `avoindata.eduskunta.fi` API is expected to be shut down around the
+  end of 2026 (Eduskunta is moving to a new open data API). When planning larger
+  changes to `data_management`, check the API's status first. A migration means
+  rewriting the fetchers in `db_ops/update_member_of_parliament.py`,
+  `db_ops/update_seating_of_parliament.py` and `asset_tools/download_images.py`
+  against the new API — the PTK document store, the parsers and everything
+  downstream (schema, backend, frontend) stay as they are.
 
 ### Governments
 
