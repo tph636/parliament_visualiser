@@ -24,6 +24,10 @@ def main():
     parser_update_governments = subparsers.add_parser('update_governments', help='Update governments table')
     parser_update_governments.set_defaults(func='db_ops.update_governments.main')
 
+    # Subcommand for fetching only new members
+    parser_update_new_members = subparsers.add_parser('update_new_members', help='Fetch data for members not yet in the database')
+    parser_update_new_members.set_defaults(func='db_ops.update_new_members.main')
+
     # Subcommand for updating government rosters
     parser_update_gov_members = subparsers.add_parser('update_government_members', help='Update government member rosters')
     parser_update_gov_members.set_defaults(func='db_ops.update_government_members.main')

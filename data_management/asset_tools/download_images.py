@@ -1,4 +1,5 @@
 import os
+import time
 
 import requests
 from PIL import Image
@@ -8,6 +9,9 @@ from db_ops.db_util import connectToDb
 
 # Base URL for images
 base_url = "https://avoindata.eduskunta.fi/attachment/member/pictures/"
+
+# Be polite to the image service: pause between requests.
+REQUEST_DELAY_SECONDS = 0.5
 
 
 def download_and_resize_images(image_name):
@@ -62,6 +66,8 @@ def main(args=None):
         if not download_and_resize_images(image_name):
             # Official picture does not exist for this member
             missing_images.append((person_id, image_name))
+
+        time.sleep(REQUEST_DELAY_SECONDS)
 
     for person_id, image_name in missing_images:
         cursor.execute(
