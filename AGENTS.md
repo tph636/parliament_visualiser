@@ -74,12 +74,11 @@ Key tables:
   government, while the roster also contains mid-term replacements)
 - `processed_documents` — incremental processing bookkeeping
 
-Historical seat numbers do not exist in the open data. For past governments the
-frontend renders an approximate party-based plan (vertical party bands in
-chamber order, widths proportional to member counts) instead of member names.
-The plan is the speaker's (flipped) view: political left appears on the right
-side of the screen. Party order for the bands lives in `PARTY_ORDER` in
-`Seatingplan.tsx`.
+The seating plan is party-based for every government (including the sitting
+one): vertical party bands in chamber order, sized by the `present_at_start`
+composition, with no individual members on the plan. The plan is the speaker's
+(flipped) view: political left appears on the right side of the screen. Party
+order for the bands lives in `PARTY_ORDER` in `Seatingplan.tsx`.
 
 ## Government filtering
 

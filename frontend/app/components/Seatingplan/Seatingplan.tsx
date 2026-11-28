@@ -117,14 +117,11 @@ type PartySeat = {
   seat_number: number;
 };
 
-// Approximate seat allocation for a past government: no historical seat plan
-// exists in the open data. Parties form vertical bands across the chamber in
-// the political order used by the real seating: the left wing on the right
-// side of the screen (the plan is the speaker's view), each band proportional
-// to the party's member count.
+// The chamber composition is the day the government took office. Parties form
+// vertical bands in the political order used by the real chamber: the left
+// wing on the right side of the screen (the plan is the speaker's view), each
+// band sized to the party's seat count.
 function allocatePartySeats(members: Member[], positions: { x: number }[]): PartySeat[] {
-  // The chamber composition is the day the government took office, not every
-  // MP who served at some point during its term.
   const compositionMembers = members.filter((member) => member.present_at_start !== false);
 
   const counts = new Map<string, { color: string; count: number }>();
@@ -145,18 +142,9 @@ function allocatePartySeats(members: Member[], positions: { x: number }[]): Part
   const totalSeats = 199; // seat 0 is the speaker
   const totalMembers = parties.reduce((sum, p) => sum + p.count, 0);
 
-  // Largest remainder method keeps the chamber full
-  const seats = parties.map((party) => ({
-    ...party,
-    exact: (party.count / totalMembers) * totalSeats,
-    floor: Math.floor((party.count / totalMembers) * totalSeats),
-  }));
-
-  let allocated = seats.reduce((sum, p) => sum + p.floor, 0);
-  [...seats]
-    .sort((a, b) => (b.exact - b.floor) - (a.exact - a.floor))
-    .slice(0, totalSeats - allocated)
-    .forEach((party) => { party.floor += 1; });
+  if (totalMembers === 0) {
+    return [];
+  }
 
   // Fill seats from the right edge of the screen to the left, so the
   // leftmost-wing party occupies the right-hand band, like in the real chamber.
@@ -166,8 +154,9 @@ function allocatePartySeats(members: Member[], positions: { x: number }[]): Part
 
   const partySeats: PartySeat[] = [];
   let index = 0;
-  for (const party of seats) {
-    for (let i = 0; i < party.floor; i++) {
+  for (const party of parties) {
+    const seats = Math.min(party.count, totalSeats);
+    for (let i = 0; i < seats && index < seatOrder.length; i++) {
       partySeats.push({ party: party.party, party_color: party.color, seat_number: seatOrder[index] });
       index++;
     }
@@ -180,24 +169,15 @@ type SeatingplanProps = {
 };
 
 const Seatingplan = ({ members }: SeatingplanProps) => {
-  const [hoveredSeat, setHoveredSeat] = useState<Member | null>(null);
   const [hoveredParty, setHoveredParty] = useState<PartySeat | null>(null);
   const [infoboxPosition, setInfoboxPosition] = useState({ top: 0, left: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
 
   const positions = useMemo(() => computeSeatPositions(), []);
 
-  // Past governments have no seat numbers: show an approximate
-  // party-based seating plan instead.
-  const seatedMembers = members.filter(
-    (member): member is Member & { seat_number: number } =>
-      member.seat_number !== null && member.seat_number !== undefined
-  );
-  const approximate = seatedMembers.length === 0;
-
   const partySeats = useMemo(
-    () => (approximate ? allocatePartySeats(members, positions) : []),
-    [approximate, members, positions]
+    () => allocatePartySeats(members, positions),
+    [members, positions]
   );
 
   const partyCountByParty = useMemo(() => {
@@ -209,13 +189,6 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
     }
     return counts;
   }, [members]);
-
-  const handleMouseEnter = (position: { top: number; left: number }) => {
-    if (!containerRef.current) return;
-    const containerRect = containerRef.current.getBoundingClientRect();
-
-    setInfoboxPosition(position);
-  };
 
   const seatMousePosition = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!containerRef.current) return { top: 0, left: 0 };
@@ -230,76 +203,40 @@ const Seatingplan = ({ members }: SeatingplanProps) => {
 
   return (
     <div className="seating-plan" ref={containerRef}>
-      {approximate ? (
-        <>
-          {positions[0] && (
-            <Seat
-              type={positions[0].type}
-              style={positions[0].style}
-              color="#9a94ad"
-            />
-          )}
-          {partySeats.map(({ party, party_color, seat_number }) => (
-            <Seat
-              key={`party-seat-${seat_number}`}
-              type="seat"
-              style={positions[seat_number]?.style}
-              color={party_color}
-              highlighted={hoveredParty?.party === party}
-              onMouseEnter={(e) => {
-                setHoveredParty({ party, party_color, seat_number });
-                handleMouseEnter(seatMousePosition(e));
-              }}
-              onMouseLeave={() => setHoveredParty(null)}
-            />
-          ))}
+      {positions[0] && (
+        <Seat
+          type={positions[0].type}
+          style={positions[0].style}
+          color="#9a94ad"
+        />
+      )}
+      {partySeats.map(({ party, party_color, seat_number }) => (
+        <Seat
+          key={`party-seat-${seat_number}`}
+          type="seat"
+          style={positions[seat_number]?.style}
+          color={party_color}
+          highlighted={hoveredParty?.party === party}
+          onMouseEnter={(e) => {
+            setHoveredParty({ party, party_color, seat_number });
+            setInfoboxPosition(seatMousePosition(e));
+          }}
+          onMouseLeave={() => setHoveredParty(null)}
+        />
+      ))}
 
-          {hoveredParty && (
-            <div
-              className="infobox"
-              style={{
-                top: `${infoboxPosition.top}px`,
-                left: `${infoboxPosition.left}px`,
-                transform: 'translateX(-50%) translateY(-100%)'
-              }}
-            >
-              <p>{partyName(hoveredParty.party)}</p>
-              <p>Kansanedustajia: {partyCountByParty.get(hoveredParty.party)}</p>
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          {seatedMembers.map((member) =>
-            positions[member.seat_number] ? (
-              <Seat
-                key={`seat-${member.seat_number}`}
-                style={positions[member.seat_number].style}
-                type={positions[member.seat_number].type}
-                color={member.party_color}
-                onMouseEnter={(e) => {
-                  setHoveredSeat(member);
-                  handleMouseEnter(seatMousePosition(e));
-                }}
-                onMouseLeave={() => setHoveredSeat(null)}
-              />
-            ) : null
-          )}
-
-          {hoveredSeat && (
-            <div
-              className="infobox"
-              style={{
-                top: `${infoboxPosition.top}px`,
-                left: `${infoboxPosition.left}px`,
-                transform: 'translateX(-50%) translateY(-100%)'
-              }}
-            >
-              <p>{hoveredSeat.firstname} {hoveredSeat.lastname}</p>
-              <p>{hoveredSeat.party}</p>
-            </div>
-          )}
-        </>
+      {hoveredParty && (
+        <div
+          className="infobox"
+          style={{
+            top: `${infoboxPosition.top}px`,
+            left: `${infoboxPosition.left}px`,
+            transform: 'translateX(-50%) translateY(-100%)'
+          }}
+        >
+          <p>{partyName(hoveredParty.party)}</p>
+          <p>Kansanedustajia: {partyCountByParty.get(hoveredParty.party)}</p>
+        </div>
       )}
     </div>
   );

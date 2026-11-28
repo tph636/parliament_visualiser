@@ -19,12 +19,6 @@ export const loader = async ({ request }: { request: Request }) => {
   return { members };
 };
 
-export const headers = () => { 
-  return { 
-    "Cache-Control": "max-age=3600"
-  };
-};
-
 export default function Index() {
   useEffect(() => { document.title = "Kansanedustajat"; }, []);
 

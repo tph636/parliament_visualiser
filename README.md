@@ -12,7 +12,7 @@ Data is organized by government (hallitus). The supported governments and their 
 | Marinin hallitus | 10.12.2019–20.6.2023 |
 | Orpon hallitus | 20.6.2023– |
 
-Visitors choose the government in the sidebar, and all data — member rosters, speeches, interjections, and party statistics — reflects the selection. Member lists include every MP who served during the government's term (including mid-term replacements), while the seating plan shows the chamber composition on the day the government took office. The Eduskunta open data API only exposes the current seating plan, so past governments show an approximate party-based seating plan (parties in their left-to-right chamber order, block sizes matching the composition) instead of individual members.
+Visitors choose the government in the sidebar, and all data — member rosters, speeches, interjections, and party statistics — reflects the selection. Member lists include every MP who served during the government's term (including mid-term replacements). The seating plan shows the chamber composition on the day the government took office for every government: a party-based plan (parties in their left-to-right chamber order, band sizes matching the seat counts) without individual members.
 
 ### Automation
 

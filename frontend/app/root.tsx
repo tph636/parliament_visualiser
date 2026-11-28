@@ -50,6 +50,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Pages always revalidate: data updates daily and pages rendered during
+// the first initialization must never stick in a browser cache.
+export const headers = () => ({
+  "Cache-Control": "no-cache",
+});
+
 export const loader = async () => {
   const baseURL = process.env.INTERNAL_BACKEND_API_URL;
 

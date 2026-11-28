@@ -19,13 +19,6 @@ export const loader = async ({ params, request }: { params: { personId: string }
   return { member };
 };
 
-export const headers = () => ({
-  "Cache-Control": "max-age=3600"
-});
-
-
-
-
 export default function MemberPage() {
   const { member } = useLoaderData();
 
