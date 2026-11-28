@@ -17,8 +17,10 @@ speechRouter.get('', async (request, response) => {
     const limit = 1;
     const offset = (pageNumber - 1) * limit;
 
-    const speeches = await fetchAll(
-      `
+    // Page and total count are independent — fetch them in parallel
+    const [speeches, countResult] = await Promise.all([
+      fetchAll(
+        `
       SELECT
         id,
         timestamp,
@@ -35,18 +37,18 @@ speechRouter.get('', async (request, response) => {
       ORDER BY date DESC, rank DESC
       LIMIT $3 OFFSET $4;
       `,
-      [q, government.id, limit, offset]
-    );
-
-    const countResult = await fetchFirst(
-      `
+        [q, government.id, limit, offset]
+      ),
+      fetchFirst(
+        `
       SELECT COUNT(*) AS total
       FROM speeches
       WHERE search_vector @@ plainto_tsquery('finnish', $1)
         AND government_id = $2
       `,
-      [q, government.id]
-    );
+        [q, government.id]
+      )
+    ]);
 
     const total = parseInt(countResult.total, 10);
 
@@ -82,8 +84,10 @@ speechRouter.get('/:hetekaId', async (request, response) => {
     const limit = 1;
     const offset = (pageNumber - 1) * limit;
 
-    const speeches = await fetchAll(
-      `
+    // Page and total count are independent — fetch them in parallel
+    const [speeches, countResult] = await Promise.all([
+      fetchAll(
+        `
       SELECT
         speeches.id,
         speeches.timestamp,
@@ -108,11 +112,10 @@ speechRouter.get('/:hetekaId', async (request, response) => {
       ORDER BY speeches.date DESC, rank DESC
       LIMIT $4 OFFSET $5;
       `,
-      [hetekaId, q, government.id, limit, offset]
-    );
-
-    const countResult = await fetchFirst(
-      `
+        [hetekaId, q, government.id, limit, offset]
+      ),
+      fetchFirst(
+        `
       SELECT COUNT(*) AS total
       FROM speeches
       JOIN government_members
@@ -123,8 +126,9 @@ speechRouter.get('/:hetekaId', async (request, response) => {
       WHERE speeches.government_id = $3
         AND speeches.search_vector @@ plainto_tsquery('finnish', $2)
       `,
-      [hetekaId, q, government.id]
-    );
+        [hetekaId, q, government.id]
+      )
+    ]);
 
     const total = parseInt(countResult.total, 10);
 

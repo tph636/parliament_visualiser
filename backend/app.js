@@ -6,6 +6,8 @@ const app = express();
 const middleware = require('./utils/middleware');
 
 app.use(cors());
+app.use(require('compression')());
+app.use(middleware.apiCacheControl);
 
 app.use(
   '/images/low-res',

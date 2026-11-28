@@ -11,42 +11,43 @@ valihuutoRouter.get('/:person_id/:page', async (request, response) => {
   try {
     const government = await resolveGovernment(request.query.government);
 
-    // Fetch paginated results
-    const valihuudot = await fetchAll(`
-      SELECT
-        v.firstname,
-        v.lastname,
-        v.valihuuto,
-        v.ptk_num,
-        v.date,
-        v.huuto_num
-      FROM
-        valihuudot v
-      INNER JOIN
-        government_members gm
-      ON
-        gm.government_id = $2
-        AND gm.person_id = $1
-        AND gm.firstname = v.firstname
-        AND gm.lastname = v.lastname
-      WHERE
-        v.government_id = $2
-      ORDER BY
-        v.date DESC, v.huuto_num ASC
-      LIMIT $3 OFFSET $4
-    `, [person_id, government.id, limit, offset]);
+    // Page and total count are independent — fetch them in parallel
+    const [valihuudot, countResult] = await Promise.all([
+      fetchAll(`
+        SELECT
+          v.firstname,
+          v.lastname,
+          v.valihuuto,
+          v.ptk_num,
+          v.date,
+          v.huuto_num
+        FROM
+          valihuudot v
+        INNER JOIN
+          government_members gm
+        ON
+          gm.government_id = $2
+          AND gm.person_id = $1
+          AND gm.firstname = v.firstname
+          AND gm.lastname = v.lastname
+        WHERE
+          v.government_id = $2
+        ORDER BY
+          v.date DESC, v.huuto_num ASC
+        LIMIT $3 OFFSET $4
+      `, [person_id, government.id, limit, offset]),
+      fetchFirst(`
+        SELECT COUNT(*) AS total
+        FROM valihuudot v
+        INNER JOIN government_members gm
+        ON gm.government_id = $2
+          AND gm.person_id = $1
+          AND gm.firstname = v.firstname
+          AND gm.lastname = v.lastname
+        WHERE v.government_id = $2
+      `, [person_id, government.id])
+    ]);
 
-    // Fetch total count
-    const countResult = await fetchFirst(`
-      SELECT COUNT(*) AS total
-      FROM valihuudot v
-      INNER JOIN government_members gm
-      ON gm.government_id = $2
-        AND gm.person_id = $1
-        AND gm.firstname = v.firstname
-        AND gm.lastname = v.lastname
-      WHERE v.government_id = $2
-    `, [person_id, government.id]);
     const total = parseInt(countResult.total, 10);
 
     response.json({

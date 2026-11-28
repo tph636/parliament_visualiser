@@ -9,12 +9,10 @@ import { governmentQuery } from "../api";
 export const loader = async ({ request }: { request: Request }) => {
   const baseURL = process.env.INTERNAL_BACKEND_API_URL;
 
-  const membersResponse = await fetch(
-    `${baseURL}/api/member_of_parliament${governmentQuery(request)}`
-  );
-  const seatingResponse = await fetch(
-    `${baseURL}/api/seatingplan${governmentQuery(request)}`
-  );
+  const [membersResponse, seatingResponse] = await Promise.all([
+    fetch(`${baseURL}/api/member_of_parliament${governmentQuery(request)}`),
+    fetch(`${baseURL}/api/seatingplan${governmentQuery(request)}`),
+  ]);
 
   // Data may not be ready yet during the first initialization
   const members = membersResponse.ok ? await membersResponse.json() : [];
