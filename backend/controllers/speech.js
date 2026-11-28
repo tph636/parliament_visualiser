@@ -1,7 +1,8 @@
 const speechRouter = require('express').Router();
 const { fetchAll, fetchFirst } = require('../utils/dbUtils');
+const { resolveGovernment } = require('../utils/governments');
 
-// Search from all members
+// Search speeches within one government (?government=slug, default current)
 speechRouter.get('', async (request, response) => {
   const { q, page = 1 } = request.query;
 
@@ -9,11 +10,13 @@ speechRouter.get('', async (request, response) => {
     return response.status(400).json({ error: 'Missing search query' });
   }
 
-  const pageNumber = parseInt(page) || 1;
-  const limit = 1;
-  const offset = (pageNumber - 1) * limit;
-
   try {
+    const government = await resolveGovernment(request.query.government);
+
+    const pageNumber = parseInt(page) || 1;
+    const limit = 1;
+    const offset = (pageNumber - 1) * limit;
+
     const speeches = await fetchAll(
       `
       SELECT
@@ -28,10 +31,11 @@ speechRouter.get('', async (request, response) => {
         ts_rank(search_vector, plainto_tsquery('finnish', $1)) AS rank
       FROM speeches
       WHERE search_vector @@ plainto_tsquery('finnish', $1)
+        AND government_id = $2
       ORDER BY date DESC, rank DESC
-      LIMIT $2 OFFSET $3;
+      LIMIT $3 OFFSET $4;
       `,
-      [q, limit, offset]
+      [q, government.id, limit, offset]
     );
 
     const countResult = await fetchFirst(
@@ -39,8 +43,9 @@ speechRouter.get('', async (request, response) => {
       SELECT COUNT(*) AS total
       FROM speeches
       WHERE search_vector @@ plainto_tsquery('finnish', $1)
+        AND government_id = $2
       `,
-      [q]
+      [q, government.id]
     );
 
     const total = parseInt(countResult.total, 10);
@@ -52,13 +57,16 @@ speechRouter.get('', async (request, response) => {
       results: speeches
     });
   } catch (err) {
-    console.error('Error:', err);
+    if (err.status === 404) {
+      return response.status(404).json({ message: err.message });
+    }
+    console.error('Error:', err.message);
     response.status(500).send('Internal Server Error');
   }
 });
 
 
-// Search from a specific member
+// Search speeches of one member within one government
 speechRouter.get('/:hetekaId', async (request, response) => {
   const { hetekaId } = request.params;
   const { q, page = 1 } = request.query;
@@ -67,11 +75,13 @@ speechRouter.get('/:hetekaId', async (request, response) => {
     return response.status(400).json({ error: 'Missing search query' });
   }
 
-  const pageNumber = parseInt(page) || 1;
-  const limit = 1;
-  const offset = (pageNumber - 1) * limit;
-
   try {
+    const government = await resolveGovernment(request.query.government);
+
+    const pageNumber = parseInt(page) || 1;
+    const limit = 1;
+    const offset = (pageNumber - 1) * limit;
+
     const speeches = await fetchAll(
       `
       SELECT
@@ -88,32 +98,32 @@ speechRouter.get('/:hetekaId', async (request, response) => {
           plainto_tsquery('finnish', $2)
         ) AS rank
       FROM speeches
-      JOIN member_of_parliament
-        ON member_of_parliament.firstname = speeches.firstname
-       AND member_of_parliament.lastname = speeches.lastname
-      JOIN seating_of_parliament
-        ON seating_of_parliament.heteka_id = member_of_parliament.person_id
-      WHERE seating_of_parliament.heteka_id = $1
+      JOIN government_members
+        ON government_members.government_id = $3
+       AND government_members.person_id = $1
+       AND government_members.firstname = speeches.firstname
+       AND government_members.lastname = speeches.lastname
+      WHERE speeches.government_id = $3
         AND speeches.search_vector @@ plainto_tsquery('finnish', $2)
       ORDER BY speeches.date DESC, rank DESC
-      LIMIT $3 OFFSET $4;
+      LIMIT $4 OFFSET $5;
       `,
-      [hetekaId, q, limit, offset]
+      [hetekaId, q, government.id, limit, offset]
     );
 
     const countResult = await fetchFirst(
       `
       SELECT COUNT(*) AS total
       FROM speeches
-      JOIN member_of_parliament
-        ON member_of_parliament.firstname = speeches.firstname
-       AND member_of_parliament.lastname = speeches.lastname
-      JOIN seating_of_parliament
-        ON seating_of_parliament.heteka_id = member_of_parliament.person_id
-      WHERE seating_of_parliament.heteka_id = $1
+      JOIN government_members
+        ON government_members.government_id = $3
+       AND government_members.person_id = $1
+       AND government_members.firstname = speeches.firstname
+       AND government_members.lastname = speeches.lastname
+      WHERE speeches.government_id = $3
         AND speeches.search_vector @@ plainto_tsquery('finnish', $2)
       `,
-      [hetekaId, q]
+      [hetekaId, q, government.id]
     );
 
     const total = parseInt(countResult.total, 10);
@@ -126,7 +136,10 @@ speechRouter.get('/:hetekaId', async (request, response) => {
       results: speeches
     });
   } catch (err) {
-    console.error('Error:', err);
+    if (err.status === 404) {
+      return response.status(404).json({ message: err.message });
+    }
+    console.error('Error:', err.message);
     response.status(500).send('Internal Server Error');
   }
 });

@@ -1,6 +1,38 @@
 /*
-https://medium.com/@sohail_saifi/why-your-unit-tests-are-a-complete-waste-of-time-and-what-to-do-instead-50916ef5eecc
+https://medium.com/@sohail_saifi/why-your-unit-tests-are-a-complete-waste-of-time-and-what-to-do-about-it-50916ef5eecc
 */
+
+async function createGovernmentsTable(client) {
+  const sql = `
+    CREATE TABLE IF NOT EXISTS governments (
+      id SERIAL PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      start_date DATE NOT NULL,
+      end_date DATE,
+      is_current BOOLEAN NOT NULL DEFAULT FALSE
+    );
+  `;
+  await client.query(sql);
+}
+
+async function createGovernmentMembersTable(client) {
+  const sql = `
+    CREATE TABLE IF NOT EXISTS government_members (
+      government_id INTEGER NOT NULL REFERENCES governments(id) ON DELETE CASCADE,
+      person_id INTEGER NOT NULL,
+      firstname TEXT NOT NULL,
+      lastname TEXT NOT NULL,
+      party TEXT NOT NULL,
+      party_color TEXT NOT NULL,
+      minister BOOLEAN NOT NULL DEFAULT FALSE,
+      seat_number INTEGER,
+      image TEXT,
+      PRIMARY KEY (government_id, person_id)
+    );
+  `;
+  await client.query(sql);
+}
 
 async function createMemberTable(client) {
   const sql = `
@@ -8,7 +40,8 @@ async function createMemberTable(client) {
       person_id INTEGER PRIMARY KEY,
       lastname VARCHAR(100),
       firstname VARCHAR(100),
-      minister BOOLEAN,
+      party TEXT,
+      minister TEXT,
       birth_year INTEGER,
       birth_place TEXT,
       current_municipality TEXT,
@@ -26,22 +59,6 @@ async function createMemberTable(client) {
   await client.query(sql);
 }
 
-async function createSeatingTable(client) {
-  const sql = `
-    CREATE TABLE IF NOT EXISTS seating_of_parliament (
-      heteka_id INTEGER PRIMARY KEY,
-      seat_number INTEGER,
-      lastname VARCHAR(100),
-      firstname VARCHAR(100),
-      party VARCHAR(50),
-      minister BOOLEAN,
-      image TEXT,
-      party_color TEXT
-    );
-  `;
-  await client.query(sql);
-}
-
 async function createValihuudotTable(client) {
   const sql = `
     CREATE TABLE IF NOT EXISTS valihuudot (
@@ -49,8 +66,10 @@ async function createValihuudotTable(client) {
       lastname TEXT NOT NULL,
       valihuuto TEXT NOT NULL,
       ptk_num SMALLINT NOT NULL,
+      ptk_year SMALLINT,
       date DATE NOT NULL,
       huuto_num SMALLINT NOT NULL,
+      government_id INTEGER REFERENCES governments(id),
       PRIMARY KEY (firstname, lastname, valihuuto, date, huuto_num)
     );
   `;
@@ -67,6 +86,8 @@ async function createSpeechesTable(client) {
       content TEXT NOT NULL,
       date DATE NOT NULL,
       ptk_num SMALLINT NOT NULL,
+      ptk_year SMALLINT,
+      government_id INTEGER REFERENCES governments(id),
       search_vector tsvector
     );
   `;
@@ -99,13 +120,66 @@ async function createSpeechesTable(client) {
   `);
 }
 
+async function populateGovernments(client) {
+  const governments = [
+    { slug: 'marin', name: 'Marinin hallitus', start_date: '2019-12-10', end_date: '2023-06-20', is_current: false },
+    { slug: 'orpo', name: 'Orpon hallitus', start_date: '2023-06-20', end_date: null, is_current: true }
+  ];
+
+  for (const government of governments) {
+    await client.query(`
+      INSERT INTO governments (slug, name, start_date, end_date, is_current)
+      VALUES ($1, $2, $3, $4, $5)
+    `, [
+      government.slug,
+      government.name,
+      government.start_date,
+      government.end_date,
+      government.is_current
+    ]);
+  }
+}
+
+async function populateGovernmentMembers(client) {
+  // All four members sit in both governments; the current government has seats.
+  const members = [
+    { person_id: 1, firstname: 'Anna', lastname: 'Korhonen', party: 'vihr', party_color: 'lightgreen', minister: false },
+    { person_id: 2, firstname: 'Mikko', lastname: 'Laine', party: 'sd', party_color: 'red', minister: true },
+    { person_id: 3, firstname: 'Jari', lastname: 'Virtanen', party: 'kok', party_color: 'blue', minister: false },
+    { person_id: 4, firstname: 'Eero', lastname: 'Nieminen', party: 'kesk', party_color: 'green', minister: false }
+  ];
+
+  for (const governmentId of [1, 2]) {
+    for (const [index, member] of members.entries()) {
+      await client.query(`
+        INSERT INTO government_members (
+          government_id, person_id, firstname, lastname,
+          party, party_color, minister, seat_number, image
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        ON CONFLICT DO NOTHING
+      `, [
+        governmentId,
+        member.person_id,
+        member.firstname,
+        member.lastname,
+        member.party,
+        member.party_color,
+        member.minister,
+        governmentId === 2 ? 101 + index : null,
+        `${member.firstname.toLowerCase()}.jpg`
+      ]);
+    }
+  }
+}
+
 async function populateMembers(client) {
   const members = [
     {
       person_id: 1,
       firstname: 'Anna',
       lastname: 'Korhonen',
-      minister: false,
+      party: 'vihr',
+      minister: 'f',
       birth_year: 1975,
       parliament_group: 'Green'
     },
@@ -113,7 +187,8 @@ async function populateMembers(client) {
       person_id: 2,
       firstname: 'Mikko',
       lastname: 'Laine',
-      minister: true,
+      party: 'sd',
+      minister: 't',
       birth_year: 1968,
       parliament_group: 'Social Democratic'
     },
@@ -121,7 +196,8 @@ async function populateMembers(client) {
       person_id: 3,
       firstname: 'Jari',
       lastname: 'Virtanen',
-      minister: false,
+      party: 'kok',
+      minister: 'f',
       birth_year: 1982,
       parliament_group: 'National Coalition'
     },
@@ -129,7 +205,8 @@ async function populateMembers(client) {
       person_id: 4,
       firstname: 'Eero',
       lastname: 'Nieminen',
-      minister: false,
+      party: 'kesk',
+      minister: 'f',
       birth_year: 1990,
       parliament_group: 'Centre'
     }
@@ -138,12 +215,13 @@ async function populateMembers(client) {
   for (const member of members) {
     await client.query(`
       INSERT INTO member_of_parliament (
-        person_id, lastname, firstname, minister, birth_year, parliament_group
-      ) VALUES ($1, $2, $3, $4, $5, $6)
+        person_id, lastname, firstname, party, minister, birth_year, parliament_group
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7)
     `, [
       member.person_id,
       member.lastname,
       member.firstname,
+      member.party,
       member.minister,
       member.birth_year,
       member.parliament_group
@@ -151,112 +229,33 @@ async function populateMembers(client) {
   }
 }
 
-async function populateSeating(client) {
-  const seats = [
-    {
-      heteka_id: 1,
-      seat_number: 101,
-      lastname: 'Korhonen',
-      firstname: 'Anna',
-      party: 'vihr',
-      minister: false,
-      image: 'anna.jpg',
-      party_color: 'lightgreen'
-    },
-    {
-      heteka_id: 2,
-      seat_number: 102,
-      lastname: 'Laine',
-      firstname: 'Mikko',
-      party: 'sd',
-      minister: true,
-      image: 'mikko.jpg',
-      party_color: 'red'
-    },
-    {
-      heteka_id: 3,
-      seat_number: 103,
-      lastname: 'Virtanen',
-      firstname: 'Jari',
-      party: 'kok',
-      minister: false,
-      image: 'jari.jpg',
-      party_color: 'blue'
-    },
-    {
-      heteka_id: 4,
-      seat_number: 104,
-      lastname: 'Nieminen',
-      firstname: 'Eero',
-      party: 'kesk',
-      minister: false,
-      image: 'eero.jpg',
-      party_color: 'orange'
-    }
-  ];
-
-  for (const seat of seats) {
-    await client.query(`
-      INSERT INTO seating_of_parliament (
-        heteka_id, seat_number, lastname, firstname,
-        party, minister, image, party_color
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-    `, [
-      seat.heteka_id,
-      seat.seat_number,
-      seat.lastname,
-      seat.firstname,
-      seat.party,
-      seat.minister,
-      seat.image,
-      seat.party_color
-    ]);
-  }
-}
-
 async function populateValihuudot(client) {
+  // Current government (id 2) holds the base data; the marin government
+  // (id 1) has its own rows for the government filtering tests.
   const huudot = [
-    {
-      firstname: 'Anna',
-      lastname: 'Korhonen',
-      valihuuto: 'Hyvä idea!',
-      ptk_num: 12,
-      date: '2024-05-01',
-      huuto_num: 1
-    },
-    {
-      firstname: 'Mikko',
-      lastname: 'Laine',
-      valihuuto: 'Epärealistista!',
-      ptk_num: 12,
-      date: '2024-05-01',
-      huuto_num: 2
-    },
-    {
-      firstname: 'Jari',
-      lastname: 'Virtanen',
-      valihuuto: 'Kannatetaan!',
-      ptk_num: 13,
-      date: '2024-06-02',
-      huuto_num: 1
-    }
+    { firstname: 'Anna', lastname: 'Korhonen', valihuuto: 'Hyvä idea!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 1, government_id: 2 },
+    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Epärealistista!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 2, government_id: 2 },
+    { firstname: 'Jari', lastname: 'Virtanen', valihuuto: 'Kannatetaan!', ptk_num: 13, ptk_year: 2024, date: '2024-06-02', huuto_num: 1, government_id: 2 },
+    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Riittää jo!', ptk_num: 7, ptk_year: 2021, date: '2021-03-03', huuto_num: 1, government_id: 1 }
   ];
 
   for (const huuto of huudot) {
     await client.query(`
       INSERT INTO valihuudot (
         firstname, lastname, valihuuto,
-        ptk_num, date, huuto_num
+        ptk_num, ptk_year, date, huuto_num, government_id
       )
-      VALUES ($1, $2, $3, $4, $5, $6)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       ON CONFLICT DO NOTHING
     `, [
       huuto.firstname,
       huuto.lastname,
       huuto.valihuuto,
       huuto.ptk_num,
+      huuto.ptk_year,
       huuto.date,
-      huuto.huuto_num
+      huuto.huuto_num,
+      huuto.government_id
     ]);
   }
 }
@@ -269,7 +268,8 @@ async function populateSpeeches(client) {
       lastname: 'Korhonen',
       content: 'Tämä on ympäristöasioiden puheenvuoro. Ilmastonmuutos on vakava ongelma.',
       date: '2024-05-01',
-      ptk_num: 12
+      ptk_num: 12,
+      government_id: 2
     },
     {
       timestamp: '10:30:00',
@@ -277,7 +277,8 @@ async function populateSpeeches(client) {
       lastname: 'Laine',
       content: 'Sosiaaliturvaa on parannettava. Työttömyys on kasvussa.',
       date: '2024-05-01',
-      ptk_num: 12
+      ptk_num: 12,
+      government_id: 2
     },
     {
       timestamp: '11:00:00',
@@ -285,7 +286,8 @@ async function populateSpeeches(client) {
       lastname: 'Virtanen',
       content: 'Talouspolitiikka vaatii vastuullisuutta. Budjetti on tasapainotettava.',
       date: '2024-06-02',
-      ptk_num: 13
+      ptk_num: 13,
+      government_id: 2
     },
     {
       timestamp: '11:15:00',
@@ -293,34 +295,47 @@ async function populateSpeeches(client) {
       lastname: 'Korhonen',
       content: 'Uusiutuvat energiat ovat tulevaisuus. Vihreä siirtymä on välttämätön.',
       date: '2024-06-02',
-      ptk_num: 13
+      ptk_num: 13,
+      government_id: 2
+    },
+    {
+      timestamp: '12:00:00',
+      firstname: 'Anna',
+      lastname: 'Korhonen',
+      content: 'Ilmastotavoitteet on saavutettava. Vihreä siirtymä jatkuu.',
+      date: '2021-04-01',
+      ptk_num: 20,
+      government_id: 1
     }
   ];
 
   for (const speech of speeches) {
     await client.query(`
       INSERT INTO speeches (
-        timestamp, firstname, lastname, content, date, ptk_num
+        timestamp, firstname, lastname, content, date, ptk_num, government_id
       )
-      VALUES ($1, $2, $3, $4, $5, $6)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
     `, [
       speech.timestamp,
       speech.firstname,
       speech.lastname,
       speech.content,
       speech.date,
-      speech.ptk_num
+      speech.ptk_num,
+      speech.government_id
     ]);
   }
 }
 
 async function setup(client) {
+  await createGovernmentsTable(client);
+  await createGovernmentMembersTable(client);
   await createMemberTable(client);
-  await createSeatingTable(client);
   await createValihuudotTable(client);
   await createSpeechesTable(client);
+  await populateGovernments(client);
+  await populateGovernmentMembers(client);
   await populateMembers(client);
-  await populateSeating(client);
   await populateValihuudot(client);
   await populateSpeeches(client);
 }
