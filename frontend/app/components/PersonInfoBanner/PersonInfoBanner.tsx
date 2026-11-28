@@ -19,9 +19,10 @@ const PersonInfo = ({ member }: PersonInfoProps) => {
             }}
           />
         ) : (
-          <div
-            aria-label={`Edustajalla ${member.firstname} ${member.lastname} ei kuvaa`}
-            className="member-image member-image--placeholder"
+          <img
+            src="/portrait-placeholder.svg"
+            alt={`Edustajalla ${member.firstname} ${member.lastname} ei virallista kuvaa`}
+            className="member-image"
             style={{ border: `4px solid ${member.party_color}` }}
           />
         )}

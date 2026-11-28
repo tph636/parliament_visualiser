@@ -30,10 +30,14 @@ export default function Card({ member }: CardProps): React.ReactElement {
           }}
         />
       ) : (
-        <div
-          aria-label={`Edustajalla ${member.firstname} ${member.lastname} ei kuvaa`}
-          className="card-image card-image--placeholder"
-          style={{ border: `4px solid ${member.party_color}` }}
+        <img
+          loading="lazy"
+          src="/portrait-placeholder.svg"
+          alt={`Edustajalla ${member.firstname} ${member.lastname} ei virallista kuvaa`}
+          className="card-image"
+          style={{
+            border: `4px solid ${member.party_color}`,
+          }}
         />
       )}
       <div className="card-text">
