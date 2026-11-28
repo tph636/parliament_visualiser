@@ -15,8 +15,9 @@ const PLAN = [
   [0, 9, 9, 0]
 ];
 
-// Color of the speaker's seat and of seats with no assigned party (empty
-// seats and governments whose plan has not been loaded into the database).
+// Fallback color of the speaker's chair when the plan gives no party for it,
+// and color of seats with no assigned party (empty seats and governments
+// whose plan has not been loaded into the database).
 const SPEAKER_COLOR = "#9a94ad";
 const EMPTY_SEAT_COLOR = "#ddd8e8";
 
@@ -141,7 +142,7 @@ const Seatingplan = ({ seats }: SeatingplanProps) => {
   const partyCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const seat of seats) {
-      if (seat.party && seat.party !== "puh") {
+      if (seat.party) {
         counts.set(seat.party, (counts.get(seat.party) || 0) + 1);
       }
     }
@@ -163,25 +164,15 @@ const Seatingplan = ({ seats }: SeatingplanProps) => {
     <div className="seating-plan" ref={containerRef}>
       {positions.map(({ rowNumber, seatInRow, type, style }) => {
         const seat = seatByPosition.get(`${rowNumber}:${seatInRow}`);
-
-        if (type === "chairman") {
-          return (
-            <Seat
-              key={`seat-${rowNumber}-${seatInRow}`}
-              type="chairman"
-              style={style}
-              color={SPEAKER_COLOR}
-            />
-          );
-        }
-
         const party = seat?.party ?? null;
+        const color = seat?.party_color || (type === "chairman" ? SPEAKER_COLOR : EMPTY_SEAT_COLOR);
+
         return (
           <Seat
             key={`seat-${rowNumber}-${seatInRow}`}
-            type="seat"
+            type={type}
             style={style}
-            color={seat?.party_color || EMPTY_SEAT_COLOR}
+            color={color}
             highlighted={hoveredParty === party}
             onMouseEnter={(e) => {
               if (!party) return;

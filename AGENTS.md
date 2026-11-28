@@ -73,16 +73,16 @@ Key tables:
 - `mp_terms` — MP parliament-group membership periods (parsed from member XML)
 - `government_members` — roster per government, including precomputed
   `valihuuto_count` / `speech_count` (the member endpoints read these directly;
-  keep them precomputed, do not aggregate 85k speeches per request) and
-  `present_at_start` (in parliament when the government took office; sums to
-  200 per government, while the roster also contains mid-term replacements)
+  keep them precomputed, do not aggregate 85k speeches per request) and the
+  member's official picture name in `image`
 - `seating_plan_seats` — the hand-maintained seating plans (see below)
 - `processed_documents` — incremental processing bookkeeping
 
 The seating plan is hand-maintained, per government: one seat-grid text file
 per government in `data_management/seating_plans/<slug>.txt`, shaped like the
 chamber on screen (speaker's view: political left appears on the right side of
-the screen; `-` marks an empty seat). The block structure is validated against
+the screen; the first line is the speaker's seat as a party abbreviation, e.g.
+`ps` for Jussi Halla-aho; `-` marks an empty seat). The block structure is validated against
 `CHAMBER_ROWS` in `db_ops/update_seating_plan.py`, which mirrors `PLAN` in
 `Seatingplan.tsx` — keep the two in sync. `python main.py update_seating_plan`
 materializes the files into `seating_plan_seats` (run by entrypoint init and
@@ -121,9 +121,8 @@ a page or component: read it with `governmentQuery(request)` /
   crashing the page.
 - Frontend `tsc` is not clean (pre-existing errors in MemberDetails and the
   party charts); `npm run build` is the reliable check, run it after changes.
-- The `seat_number` of a member may be `null` (past governments, members
-  without a seat). Member `image` may be `null` (no official picture) — render
-  a placeholder, not a broken image.
+- Member `image` may be `null` (no official picture) — render a placeholder,
+  not a broken image.
 
 ## Conventions
 

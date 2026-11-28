@@ -10,7 +10,8 @@ File format (seating_plans/<government slug>.txt):
 
 - One seat line per chamber row, 9 lines total; lines starting with '#' are
   comments, blank lines are ignored.
-- Line 1 is the speaker's seat, written as `puh`.
+- Line 1 is the speaker's seat, written as the speaker's party abbreviation
+  (e.g. `ps` for Jussi Halla-aho, `kesk` for Matti Vanhanen).
 - Lines 2-9 are the chamber rows, written left to right exactly as the plan
   appears on screen (the speaker's view: the political left wing is on the
   right edge of the line). Aisles between seat blocks are `|`.
@@ -60,7 +61,7 @@ def parse_plan_file(slug, path):
     """Parse a seat grid file into rows of seat tokens (screen order).
 
     Returns a list of (row_number, seat_in_row, party) where party is None
-    for an empty seat and 'puh' for the speaker.
+    for an empty seat.
     """
     with open(path, encoding="utf-8") as handle:
         lines = [
@@ -77,9 +78,18 @@ def parse_plan_file(slug, path):
     for row_number, line in enumerate(lines, start=1):
         if row_number == 1:
             tokens = line.split()
-            if tokens != ["puh"]:
-                raise SeatingPlanError(f"{slug}: row 1 must be exactly 'puh'")
-            seats.append((1, 1, "puh"))
+            if len(tokens) != 1:
+                raise SeatingPlanError(
+                    f"{slug}: row 1 must be a single seat token (the speaker's party)"
+                )
+            token = tokens[0]
+            if token != "-" and not TOKEN_RE.match(token):
+                raise SeatingPlanError(
+                    f"{slug}: row 1 seat 1: invalid token '{token}'"
+                )
+            if token not in PARTY_COLORS and token != "-":
+                print(f"  warning: {slug}: unknown party '{token}', colored grey")
+            seats.append((1, 1, None if token == "-" else token))
             continue
 
         blocks = [block.strip() for block in line.split("|")]
@@ -112,11 +122,11 @@ def parse_plan_file(slug, path):
                 seats.append((row_number, seat_in_row, None if token == "-" else token))
                 seat_in_row += 1
 
-    occupied = sum(1 for _, _, party in seats if party not in (None, "puh"))
-    if occupied != 199:
+    occupied = sum(1 for _, _, party in seats if party is not None)
+    if occupied != 200:
         print(
-            f"  warning: {slug}: {occupied} occupied seats of 199 "
-            "(the chamber has 199 MP seats; leave '-' for vacancies)"
+            f"  warning: {slug}: {occupied} occupied seats of 200 "
+            "(199 MP seats plus the speaker's chair; leave '-' for vacancies)"
         )
 
     return seats
@@ -125,7 +135,7 @@ def parse_plan_file(slug, path):
 def update_plan_for_government(cursor, government_id, slug, seats):
     cursor.execute("DELETE FROM seating_plan_seats WHERE government_id = %s", (government_id,))
     for row_number, seat_in_row, party in seats:
-        color = party_color(party) if party and party != "puh" else None
+        color = party_color(party) if party else None
         cursor.execute(
             """
             INSERT INTO seating_plan_seats

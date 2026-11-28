@@ -32,6 +32,9 @@ header {
 /* Left side menu container */
 .main-content__menu {
   flex-shrink: 0;
+  /* Without this the flex row stretches the sidebar to the full page height,
+     which leaves position: sticky no room to move in. */
+  align-self: flex-start;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -76,5 +79,6 @@ header {
     
     .main-content__menu {
         flex-shrink: 1; /* Allow menu to shrink on mobile */
+        align-self: stretch; /* Undo the desktop sticky sizing */
     }
 }
