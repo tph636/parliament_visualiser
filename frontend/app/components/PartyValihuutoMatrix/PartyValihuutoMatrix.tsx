@@ -88,20 +88,21 @@ export default function PartyValihuutoMatrix({
       return pair.count;
     };
 
+    // Both axes ordered by total interjections, most active first. Ranked
+    // by raw counts regardless of mode, so parties stay in place when the
+    // user switches modes.
     const shouterTotals = new Map<string, number>();
     const targetTotals = new Map<string, number>();
     for (const pair of pairs) {
       shouterTotals.set(
         pair.shouter_party,
-        (shouterTotals.get(pair.shouter_party) || 0) + value(pair)
+        (shouterTotals.get(pair.shouter_party) || 0) + pair.count
       );
       targetTotals.set(
         pair.target_party,
-        (targetTotals.get(pair.target_party) || 0) + value(pair)
+        (targetTotals.get(pair.target_party) || 0) + pair.count
       );
     }
-
-    // Both axes ordered by total interjections, most active first
     const shouterParties = [...shouterTotals.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([party]) => party);
