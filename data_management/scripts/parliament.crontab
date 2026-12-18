@@ -3,6 +3,9 @@
 # Logs go to the container's stdout (visible in `docker logs`).
 # flock prevents the daily and weekly jobs from ever overlapping.
 SHELL=/bin/bash
+# Cron runs with a minimal PATH that does not include /usr/local/bin,
+# where the python:3.12-slim image installs Python.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 0 4 * * * root /usr/bin/flock -n /tmp/parliament-update.lock /app/scripts/daily_update.sh >> /proc/1/fd/1 2>&1
 0 3 * * 0 root /usr/bin/flock -n /tmp/parliament-update.lock /app/scripts/weekly_update.sh >> /proc/1/fd/1 2>&1
