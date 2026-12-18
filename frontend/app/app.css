@@ -86,5 +86,7 @@ be scrolled and a row near the bottom positioned away from the viewport edge */
     .main-content__menu {
         flex-shrink: 1; /* Allow menu to shrink on mobile */
         align-self: stretch; /* Undo the desktop sticky sizing */
+        position: static; /* The menu scrolls away with the page on mobile */
+        top: auto;
     }
 }
