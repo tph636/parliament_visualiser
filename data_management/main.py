@@ -6,18 +6,10 @@ def main():
     parser = argparse.ArgumentParser(description="Data Management CLI")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    # Subcommand for downloading images
-    parser_download_images = subparsers.add_parser('download_images', help='Download images from the web')
-    parser_download_images.set_defaults(func='asset_tools.download_images.main')
-
-    # Subcommand for downloading documents
-    parser_download_documents = subparsers.add_parser('download_documents', help='Download PTK documents for all configured government years')
-    parser_download_documents.set_defaults(func='asset_tools.download_documents.main')
-
     # Subcommand for updating member of parliament
     parser_update_member = subparsers.add_parser('update_member_of_parliament', help='Update member of parliament data')
     parser_update_member.add_argument('--person-ids', nargs='*', type=int, default=None,
-                                      help='Refresh only these member ids (default: full scan)')
+                                      help='Refresh only these member ids (default: active + new members)')
     parser_update_member.set_defaults(func='db_ops.update_member_of_parliament.main')
 
     # Subcommand for updating governments
@@ -32,17 +24,11 @@ def main():
     parser_update_seating_plan = subparsers.add_parser('update_seating_plan', help='Load manual seating plan files into the database')
     parser_update_seating_plan.set_defaults(func='db_ops.update_seating_plan.main')
 
-    # Subcommand for updating valihuudot
-    parser_update_valihuudot = subparsers.add_parser('update_valihuudot', help='Update valihuudot data')
-    parser_update_valihuudot.set_defaults(func='db_ops.update_valihuudot.main')
-
-    # Subcommand for updating valihuudot
-    parser_update_speeches = subparsers.add_parser('update_speeches', help='Update speeches data')
+    # Subcommand for updating speeches and välihuudot from the open data API
+    parser_update_speeches = subparsers.add_parser('update_speeches', help='Fetch speeches and välihuudot from api.eduskunta.fi')
+    parser_update_speeches.add_argument('--years', nargs='*', type=int, default=None,
+                                        help='List only these years (default: current year, or all on a fresh database)')
     parser_update_speeches.set_defaults(func='db_ops.update_speeches.main')
-
-    # Subcommand for linking valihuudot to the speeches they interrupted
-    parser_update_valihuuto_links = subparsers.add_parser('update_valihuuto_links', help='Link valihuudot to the speeches they were shouted over')
-    parser_update_valihuuto_links.set_defaults(func='db_ops.update_valihuuto_links.main')
 
     # Parse and execute
     args = parser.parse_args()

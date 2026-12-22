@@ -1,245 +1,174 @@
+"""Fetch member data from the Eduskunta open data API (api.eduskunta.fi).
+
+Weekly run: one list request (every MP ever, with an active flag), then detail
+fetches for active members and newly discovered ones. Historical members
+already in the database are left untouched — their records are static. On a
+fresh database every member's detail is fetched once (backfill). The
+--person-ids mode refreshes specific members on demand.
+
+Detail JSON is normalized into the exact shapes the rest of the pipeline and
+the frontend expect — DD.MM.YYYY date strings, legacy jsonb key names, Finnish
+group codes lowercased — so the schema, backend and frontend are unaffected
+by the API change. Dates in jsonb stay DD.MM.YYYY because
+db_ops/update_government_members.py parses them with parse_fi_date.
+"""
+
 import datetime
-import json
 import time
-import xml.etree.ElementTree as ET
 
 import requests
 
 from db_ops.db_util import connectToDb
 
-MEMBERS_URL = "https://avoindata.eduskunta.fi/api/v1/tables/MemberOfParliament/rows"
-PER_PAGE = 100
-# Be polite to the open data service: pause between paged requests.
+LIST_URL = "https://api.eduskunta.fi/api/v1/reference-data/kansanedustajat"
+DETAIL_URL = "https://api.eduskunta.fi/api/v1/kansanedustajat/{}"
 REQUEST_DELAY_SECONDS = 1.0
 
 
-def parse_fi_date(value):
-    """Parse a DD.MM.YYYY date from the member XML; returns None when empty."""
+def iso_to_fi(value):
+    """'2019-06-06' -> '06.06.2019'; None/empty -> None (legacy date format)."""
     if not value:
         return None
-    day, month, year = value.split(".")
-    return datetime.date(int(year), int(month), int(day))
+    return datetime.date.fromisoformat(value).strftime("%d.%m.%Y")
 
 
-def extract_person_data(xml_str):
-    """Extract biographic details and parliament group memberships from the member XML."""
+def fi_name(obj):
+    """Pick the Finnish string from a {fi, sv, en} object (or a plain string)."""
+    if isinstance(obj, dict):
+        return obj.get("fi")
+    return obj
 
-    if not xml_str:
+
+ROMAN_NUMERALS = {"II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"}
+
+
+def government_name(hallitus):
+    """'LIPPONEN II' -> 'Lipponen II' (legacy capitalization, roman numerals kept)."""
+    if not hallitus:
         return None
-
-    data = {
-        "birth_year": None,
-        "birth_place": None,
-        "current_municipality": None,
-        "profession": None,
-        "parliament_group": None,
-        "education": [],
-        "work_history": [],
-        "minister_roles": [],
-        "current_committees": [],
-        "previous_committees": [],
-        "affiliations": [],
-        "gifts": [],
-        "mp_terms": [],
-    }
-
-    try:
-        root = ET.fromstring(xml_str)
-
-        # Henkilötiedot
-        data["birth_year"] = root.findtext(".//SyntymaPvm")
-        data["birth_place"] = root.findtext(".//SyntymaPaikka")
-        data["current_municipality"] = root.findtext(".//NykyinenKotikunta")
-        data["profession"] = root.findtext(".//Ammatti")
-        data["parliament_group"] = root.findtext(".//NykyinenEduskuntaryhma/Nimi")
-
-        # Koulutus
-        for education in root.findall(".//Koulutus"):
-            data["education"].append(
-                {
-                    "name": education.findtext("Nimi"),
-                    "institution": education.findtext("Oppilaitos"),
-                    "year": education.findtext("Vuosi"),
-                }
-            )
-
-        # Työura
-        for work in root.findall(".//Tyo"):
-            data["work_history"].append(
-                {
-                    "name": work.findtext("Nimi"),
-                    "period": work.findtext("AikaJakso"),
-                }
-            )
-
-        # Ministeritehtävät
-        for minister_role in root.findall(".//ValtioneuvostonJasenyydet/Jasenyys"):
-            data["minister_roles"].append(
-                {
-                    "ministry": minister_role.findtext("Ministeriys"),
-                    "name": minister_role.findtext("Nimi"),
-                    "government": minister_role.findtext("Hallitus"),
-                    "start_date": minister_role.findtext("AlkuPvm"),
-                    "end_date": minister_role.findtext("LoppuPvm"),
-                }
-            )
-
-        # Nykyiset toimielimet
-        for committee in root.findall(".//NykyisetToimielinjasenyydet/Toimielin"):
-            data["current_committees"].append(
-                {
-                    "name": committee.findtext("Nimi"),
-                    "role": committee.findtext(".//Jasenyys/Rooli"),
-                    "start_date": committee.findtext(".//Jasenyys/AlkuPvm"),
-                }
-            )
-
-        # Aiemmat toimielimet
-        for committee in root.findall(".//AiemmatToimielinjasenyydet/Toimielin"):
-            data["previous_committees"].append(
-                {
-                    "name": committee.findtext("Nimi"),
-                    "role": committee.findtext(".//Jasenyys/Rooli"),
-                    "start_date": committee.findtext(".//Jasenyys/AlkuPvm"),
-                    "end_date": committee.findtext(".//Jasenyys/LoppuPvm"),
-                }
-            )
-
-        # Sidonnaisuudet
-        for affiliation in root.findall(".//Sidonnaisuudet/Sidonnaisuus"):
-            group = affiliation.findtext("RyhmaOtsikko")
-            sidonta = affiliation.findtext("Sidonta")
-
-            # Skip gifts
-            if group == "Lahjailmoitus":
-                continue
-
-            if sidonta and sidonta != "Ei ilmoitettavia sidonnaisuuksia":
-                data["affiliations"].append(sidonta)
-
-        # Lahjailmoitukset
-        for gift in root.findall(".//Sidonnaisuudet/Sidonnaisuus[RyhmaOtsikko=\"Lahjailmoitus\"]"):
-            sidonta = gift.findtext("Sidonta")
-            if sidonta:
-                data["gifts"].append(sidonta)
-
-        # Kansanedustajan eduskuntaryhmäjäsenyydet (termin hallituksen aikana)
-        for membership in root.findall(".//Eduskuntaryhmat/NykyinenEduskuntaryhma"):
-            start = parse_fi_date(membership.findtext("AlkuPvm"))
-            if start:
-                data["mp_terms"].append(
-                    {
-                        "group_name": membership.findtext("Nimi"),
-                        "group_code": membership.findtext("Tunnus"),
-                        "start_date": start,
-                        "end_date": None,
-                    }
-                )
-
-        for group in root.findall(".//Eduskuntaryhmat/EdellisetEduskuntaryhmat/Eduskuntaryhma"):
-            for membership in group.findall("Jasenyys"):
-                start = parse_fi_date(membership.findtext("AlkuPvm"))
-                if not start:
-                    continue
-                data["mp_terms"].append(
-                    {
-                        "group_name": group.findtext("Nimi"),
-                        "group_code": group.findtext("Tunnus"),
-                        "start_date": start,
-                        "end_date": parse_fi_date(membership.findtext("LoppuPvm")),
-                    }
-                )
-
-    except Exception as e:
-        print(f"Error parsing XML: {e}")
-
-    return data
+    return " ".join(w if w in ROMAN_NUMERALS else w.capitalize() for w in hallitus.split())
 
 
-def fetch_members_page(page):
-    response = requests.get(MEMBERS_URL, params={"perPage": PER_PAGE, "page": page})
-    response.raise_for_status()
-    return response.json()
-
-
-def upsert_member(cursor, row, column_names):
-    person_id = int(row[column_names.index("personId")])
-    lastname = (row[column_names.index("lastname")] or "").strip()
-    firstname = (row[column_names.index("firstname")] or "").strip()
-    party = (row[column_names.index("party")] or "").strip()
-    minister = row[column_names.index("minister")] or "f"
-
-    xml_data_fi = row[column_names.index("XmlDataFi")]
-    xml_data = row[column_names.index("XmlData")]
-
-    person_data = extract_person_data(xml_data_fi or xml_data) or {}
-
-    cursor.execute(
-        """
-        INSERT INTO member_of_parliament (
-            person_id, lastname, firstname, party, minister,
-            birth_year, birth_place, current_municipality, profession,
-            parliament_group, education, work_history, minister_roles,
-            current_committees, previous_committees, affiliations, gifts
-        )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-        ON CONFLICT (person_id) DO UPDATE SET
-            lastname = EXCLUDED.lastname,
-            firstname = EXCLUDED.firstname,
-            party = EXCLUDED.party,
-            minister = EXCLUDED.minister,
-            birth_year = EXCLUDED.birth_year,
-            birth_place = EXCLUDED.birth_place,
-            current_municipality = EXCLUDED.current_municipality,
-            profession = EXCLUDED.profession,
-            parliament_group = EXCLUDED.parliament_group,
-            education = EXCLUDED.education,
-            work_history = EXCLUDED.work_history,
-            minister_roles = EXCLUDED.minister_roles,
-            current_committees = EXCLUDED.current_committees,
-            previous_committees = EXCLUDED.previous_committees,
-            affiliations = EXCLUDED.affiliations,
-            gifts = EXCLUDED.gifts
-    """,
-        (
-            person_id,
-            lastname,
-            firstname,
-            party,
-            minister,
-            person_data.get("birth_year"),
-            person_data.get("birth_place"),
-            person_data.get("current_municipality"),
-            person_data.get("profession"),
-            person_data.get("parliament_group"),
-            json.dumps(person_data.get("education", [])),
-            json.dumps(person_data.get("work_history", [])),
-            json.dumps(person_data.get("minister_roles", [])),
-            json.dumps(person_data.get("current_committees", [])),
-            json.dumps(person_data.get("previous_committees", [])),
-            json.dumps(person_data.get("affiliations", [])),
-            json.dumps(person_data.get("gifts", [])),
-        ),
+def normalize_member(d):
+    """Map one API member detail onto the legacy member_of_parliament shape."""
+    group = d.get("viimeisinEduskuntaryhma") or {}
+    group_name = group.get("nimi") or {}
+    minister_now = any(
+        (d.get("nykyinenMinisteriys") or {}).get(lang) for lang in ("fi", "sv", "en")
     )
 
-    cursor.execute("DELETE FROM mp_terms WHERE person_id = %s", (person_id,))
-    for term in person_data.get("mp_terms", []):
-        cursor.execute(
-            """
-            INSERT INTO mp_terms (person_id, group_code, group_name, start_date, end_date)
-            VALUES (%s, %s, %s, %s, %s)
-            ON CONFLICT (person_id, start_date, group_code) DO NOTHING
-        """,
-            (
-                person_id,
-                term["group_code"] or "",
-                term["group_name"],
-                term["start_date"],
-                term["end_date"],
-            ),
+    education = [
+        {
+            "name": fi_name(k.get("nimi")),
+            "year": str(k["vuosi"]) if k.get("vuosi") is not None else None,
+            "institution": fi_name(k.get("oppilaitos")) or "",
+        }
+        for k in (d.get("koulutukset") or [])
+        if fi_name(k.get("nimi"))
+    ]
+    work_history = [
+        {"name": t.get("tyopaikka"), "period": t.get("aikajakso")}
+        for t in ((d.get("tyoura") or {}).get("fi") or [])
+        if t.get("tyopaikka")
+    ]
+    minister_roles = [
+        {
+            "name": r.get("nimi"),
+            "ministry": r.get("ministeriys"),
+            "government": government_name(r.get("hallitus")),
+            "start_date": iso_to_fi(r.get("alkupvm")),
+            "end_date": iso_to_fi(r.get("loppupvm")),
+        }
+        for r in sorted(
+            (d.get("valtioneuvostonJasenyydet") or {}).get("fi") or [],
+            key=lambda r: r.get("alkupvm") or "",
+        )
+    ]
+
+    # Committees and other bodies; current vs previous split by end date,
+    # matching the legacy Nykyiset/AiemmatToimielinjasenyydet split. The API
+    # lists committees in both valiokuntajasenyydet and toimielinjasenyydet,
+    # so duplicates are removed by (name, role, start, end).
+    bodies = []
+    seen = set()
+
+    def add_body(name, role, start, end):
+        key = (name, role, start, end)
+        if name and key not in seen:
+            seen.add(key)
+            bodies.append({"name": name, "role": role, "start": start, "end": end})
+
+    for v in d.get("valiokuntajasenyydet") or []:
+        add_body(fi_name(v.get("valiokuntaNimi")), fi_name(v.get("rooli")), v.get("alkupvm"), v.get("loppupvm"))
+    for t in ((d.get("toimielinjasenyydet") or {}).get("fi") or []):
+        add_body(t.get("nimi"), t.get("rooli"), t.get("alkupvm"), t.get("loppupvm"))
+    current_committees = [
+        {"name": b["name"], "role": b["role"], "start_date": iso_to_fi(b["start"])}
+        for b in bodies
+        if b["name"] and not b["end"]
+    ]
+    previous_committees = [
+        {
+            "name": b["name"],
+            "role": b["role"],
+            "start_date": iso_to_fi(b["start"]),
+            "end_date": iso_to_fi(b["end"]),
+        }
+        for b in bodies
+        if b["name"] and b["end"]
+    ]
+
+    # Affiliations and gifts: everything except gift declarations counts as
+    # affiliations (including income declarations, as in the legacy data).
+    # Sorted by jarjestys to keep the legacy declaration order.
+    affiliations = []
+    gifts = []
+    declarations = sorted(
+        (d.get("sidonnaisuudet") or {}).get("fi") or [],
+        key=lambda s: s.get("jarjestys") or 0,
+    )
+    for s in declarations:
+        text = s.get("sidonta")
+        if not text or text == "Ei ilmoitettavia sidonnaisuuksia":
+            continue
+        if s.get("ilmoitusTyyppi") == "lahjailmoitus":
+            gifts.append(text)
+        else:
+            affiliations.append(text)
+
+    mp_terms = []
+    for g in d.get("eduskuntaryhmat") or []:
+        if not g.get("alkupvm"):
+            continue
+        mp_terms.append(
+            {
+                "group_code": (g.get("tunnus") or "").split("~")[0].lower(),
+                "group_name": fi_name(g.get("nimi")),
+                "start_date": g["alkupvm"],
+                "end_date": g.get("loppupvm"),
+            }
         )
 
-    return person_id
+    return {
+        "person_id": int(d["henkilonro"]),
+        "lastname": (d.get("sukunimi") or "").strip(),
+        "firstname": (d.get("kutsumanimi") or d.get("etunimet") or "").strip(),
+        "party": group_name.get("en") or "",
+        "minister": "t" if minister_now else "f",
+        "birth_year": d.get("syntymavuosi"),
+        "birth_place": d.get("syntymapaikka"),
+        "current_municipality": d.get("kotikunta"),
+        "profession": fi_name(d.get("ammatti")),
+        "parliament_group": fi_name(group.get("nimi")),
+        "education": education,
+        "work_history": work_history,
+        "minister_roles": minister_roles,
+        "current_committees": current_committees,
+        "previous_committees": previous_committees,
+        "affiliations": affiliations,
+        "gifts": gifts,
+        "mp_terms": mp_terms,
+    }
 
 
 def create_tables(cursor):
@@ -280,50 +209,122 @@ def create_tables(cursor):
     )
 
 
+def fetch_detail(person_id):
+    response = requests.get(DETAIL_URL.format(person_id), timeout=60)
+    response.raise_for_status()
+    return response.json()
+
+
+def upsert_member(cursor, m):
+    import json
+
+    cursor.execute(
+        """
+        INSERT INTO member_of_parliament (
+            person_id, lastname, firstname, party, minister,
+            birth_year, birth_place, current_municipality, profession,
+            parliament_group, education, work_history, minister_roles,
+            current_committees, previous_committees, affiliations, gifts
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (person_id) DO UPDATE SET
+            lastname = EXCLUDED.lastname,
+            firstname = EXCLUDED.firstname,
+            party = EXCLUDED.party,
+            minister = EXCLUDED.minister,
+            birth_year = EXCLUDED.birth_year,
+            birth_place = EXCLUDED.birth_place,
+            current_municipality = EXCLUDED.current_municipality,
+            profession = EXCLUDED.profession,
+            parliament_group = EXCLUDED.parliament_group,
+            education = EXCLUDED.education,
+            work_history = EXCLUDED.work_history,
+            minister_roles = EXCLUDED.minister_roles,
+            current_committees = EXCLUDED.current_committees,
+            previous_committees = EXCLUDED.previous_committees,
+            affiliations = EXCLUDED.affiliations,
+            gifts = EXCLUDED.gifts
+        """,
+        (
+            m["person_id"],
+            m["lastname"],
+            m["firstname"],
+            m["party"],
+            m["minister"],
+            m["birth_year"],
+            m["birth_place"],
+            m["current_municipality"],
+            m["profession"],
+            m["parliament_group"],
+            json.dumps(m["education"]),
+            json.dumps(m["work_history"]),
+            json.dumps(m["minister_roles"]),
+            json.dumps(m["current_committees"]),
+            json.dumps(m["previous_committees"]),
+            json.dumps(m["affiliations"]),
+            json.dumps(m["gifts"]),
+        ),
+    )
+
+    cursor.execute("DELETE FROM mp_terms WHERE person_id = %s", (m["person_id"],))
+    for term in m["mp_terms"]:
+        cursor.execute(
+            """
+            INSERT INTO mp_terms (person_id, group_code, group_name, start_date, end_date)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (person_id, start_date, group_code) DO NOTHING
+            """,
+            (
+                m["person_id"],
+                term["group_code"],
+                term["group_name"],
+                datetime.date.fromisoformat(term["start_date"]),
+                datetime.date.fromisoformat(term["end_date"]) if term["end_date"] else None,
+            ),
+        )
+
+
 def main(args=None):
     person_ids = getattr(args, "person_ids", None) or []
     conn, cursor = connectToDb()
     create_tables(cursor)
+    conn.commit()
 
     if person_ids:
-        # Refresh a handful of members (e.g. new MPs seen in the seating plan)
-        for person_id in person_ids:
-            data = requests.get(
-                MEMBERS_URL,
-                params={
-                    "perPage": 10,
-                    "page": 0,
-                    "columnName": "personId",
-                    "columnValue": person_id,
-                },
-            )
-            data.raise_for_status()
-            payload = data.json()
-            for row in payload["rowData"]:
-                upsert_member(cursor, row, payload["columnNames"])
-            time.sleep(REQUEST_DELAY_SECONDS)
-        print(f"Refreshed {len(person_ids)} members")
+        ids = [str(i) for i in person_ids]
+        print(f"Refreshing {len(ids)} requested members")
     else:
-        # Full scan of every member the open data API knows (a few dozen paged
-        # requests, one second apart).
-        page = 0
-        count = 0
-        while True:
-            payload = fetch_members_page(page)
-            column_names = payload["columnNames"]
-            for row in payload["rowData"]:
-                upsert_member(cursor, row, column_names)
-                count += 1
-            print(f"Processed {count} members (page {page})")
-            if not payload["hasMore"]:
-                break
-            page += 1
-            time.sleep(REQUEST_DELAY_SECONDS)
-        print(f"Processed {count} members in total")
+        response = requests.get(LIST_URL, timeout=60)
+        response.raise_for_status()
+        members = response.json()
+        cursor.execute("SELECT person_id FROM member_of_parliament")
+        existing = {row[0] for row in cursor.fetchall()}
+        if not existing:
+            ids = [m["tunnus"] for m in members]
+            print(f"Fresh database: backfilling all {len(ids)} members")
+        else:
+            ids = [
+                m["tunnus"]
+                for m in members
+                if m.get("aktiivinen") or int(m["tunnus"]) not in existing
+            ]
+            print(f"Refreshing {len(ids)} active/new members (of {len(members)} total)")
+
+    done = 0
+    for i, pid in enumerate(ids):
+        try:
+            upsert_member(cursor, normalize_member(fetch_detail(pid)))
+            done += 1
+        except Exception as e:
+            print(f"Failed to fetch member {pid}: {e}")
+        if i % 20 == 19:
+            conn.commit()
+        time.sleep(REQUEST_DELAY_SECONDS)
 
     conn.commit()
     cursor.close()
     conn.close()
+    print(f"Done! {done} members processed.")
 
 
 if __name__ == "__main__":

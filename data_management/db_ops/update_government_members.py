@@ -1,7 +1,5 @@
 import datetime
 import json
-import os
-import unicodedata
 
 from db_ops.db_util import connectToDb
 from db_ops.governments import GOVERNMENTS, parse_date
@@ -13,29 +11,6 @@ def parse_fi_date(value):
         return None
     day, month, year = value.split(".")
     return datetime.date(int(year), int(month), int(day))
-
-
-def construct_picture_name(person_id, firstname, lastname):
-    """Picture names follow the official attachment pattern:
-    Lastname-Firstname-web-<heteka id>.jpg, transliterated to ASCII.
-    """
-    def ascii_fold(name):
-        decomposed = unicodedata.normalize("NFD", name)
-        without_marks = "".join(c for c in decomposed if not unicodedata.combining(c))
-        return without_marks.replace(" ", "")
-
-    return f"{ascii_fold(lastname)}-{ascii_fold(firstname)}-web-{person_id}.jpg"
-
-
-# Markers written by download_images for pictures the service does not have.
-# The roster rebuild runs daily but images are only fetched weekly, so the
-# rebuild checks the markers itself: a known-missing picture stays NULL
-# (placeholder in the UI) instead of resurrecting a name that would 404.
-MISSING_MARKERS_DIR = "./assets/images/missing"
-
-
-def picture_is_known_missing(image_name):
-    return os.path.exists(os.path.join(MISSING_MARKERS_DIR, image_name))
 
 
 def member_was_minister_during(minister_roles, start, end):
@@ -131,12 +106,10 @@ def main(args=None):
             # The latest membership overlapping the government decides the party
             party = sorted(terms, key=lambda t: t[0])[-1][2]
 
-            # Picture names follow the official attachment pattern; pictures
-            # that do not exist under the constructed name show a placeholder
-            # (download_images marks them missing and clears the name).
-            image = construct_picture_name(person_id, firstname, lastname)
-            if picture_is_known_missing(image):
-                image = None
+            # Member images are no longer fetched (the new open data API has
+            # no picture field); image stays NULL and the frontend renders
+            # its placeholder.
+            image = None
 
             cursor.execute(
                 """

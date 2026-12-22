@@ -15,14 +15,14 @@ Four services (see `compose.dev.yaml` / `compose.prod.yaml`):
 | Service | Stack | Notes |
 |---|---|---|
 | `postgres` | postgres:16 | Data lives in the `postgres_data` volume |
-| `backend` | Node 20, Express | REST API under `/api`, serves member images from `/app/assets/images` |
-| `data_management` | Python 3.12 | Downloads documents, populates the DB, runs cron |
+| `backend` | Node 20, Express | REST API under `/api` (the `/images` route is unused: member images are no longer fetched) |
+| `data_management` | Python 3.12 | Fetches sessions and members from api.eduskunta.fi, populates the DB, runs cron |
 | `frontend` | React Router v7 (SSR), Vite, Chart.js | react-router framework mode, `ssr: true` |
 | `nginx` | nginx:alpine | Production only: proxies `/` to frontend, `/api` and `/images` to backend |
 
-Shared assets (downloaded PTK PDFs and member images) are bind-mounted at
-`./shared_assets` — they persist on the host across container rebuilds and are
-never re-downloaded.
+`./shared_assets` is bind-mounted and persists on the host across container
+rebuilds. It still holds the old PTK PDFs and member images as an archive;
+the pipeline no longer reads or writes them.
 
 ## Running
 
@@ -34,7 +34,8 @@ docker logs -f parliament_visualiser-data_management-1   # follow initial downlo
 ```
 
 Development site: `localhost:3001`, API: `localhost:3000`.
-First start downloads ~740 PTK documents (2019–now) and takes ~15 minutes;
+First start backfills all plenary sessions and members from the open data API
+(one request per session/member with a 1s pause — allow over an hour);
 `docker compose down` keeps the data (only `down -v` wipes it).
 
 ## Data pipeline (data_management)
@@ -44,55 +45,65 @@ entrypoint runs the full init on first start, then cron keeps data fresh:
 daily 04:00 (`scripts/daily_update.sh`) and Sundays 03:00 (`scripts/weekly_update.sh`),
 Europe/Helsinki. Never make scripts non-idempotent — they run daily.
 
-- **Be polite to the Eduskunta API.** `avoindata.eduskunta.fi` JSON requests go
-  sequentially with pauses (`update_member_of_parliament` pages the member
-  table ~27 requests). PTK documents come from an S3 bucket and use a small
-  bounded pool (`download_documents.py`). Images are fetched with a short delay
-  by the weekly cron (`download_images`); existing pictures are never
-  re-fetched, and pictures marked missing in `shared_assets/images/missing`
-  are retried only after 90 days. New MPs are discovered by the weekly full
-  member scan (there is no daily new-member check).
-- Documents already on disk are never re-downloaded; documents already in
-  `processed_documents` are never re-parsed.
-- Finished PTK years are never probed again: `download_documents.py` writes a
-  `.complete` marker in a year's folder once a past year is confirmed finished
-  (genuine 404 + 14-day grace after year end, so late December sessions are
-  still caught). Marked years are skipped, so the daily cron probes only the
-  current year (~1 request/day). Fresh inits backfill all years — no markers
-  exist yet.
-- **Välihuudot are linked to speeches** by `python main.py update_valihuuto_links`
-  (runs after `update_speeches` in the init and the daily cron): PTK minutes
-  record interjections as bracketed remarks inline in the speech they
-  interrupted, and the link is recovered from the bracket's character position
-  in the document text. The step re-verifies the extracted speeches against
-  the database, then replaces the document's `valihuudot` rows with ones
-  carrying `speech_id` (and `doc_position`, the order within the speech);
-  `speech_id` is NULL for huudot shouted outside any speech.
-- The Eduskunta tables API returns columns in varying order — always resolve
-  indexes via `columnNames`, never hard-code them.
-- The legacy `avoindata.eduskunta.fi` API is expected to be shut down around the
-  end of 2026 (Eduskunta is moving to a new open data API). When planning larger
-  changes to `data_management`, check the API's status first. A migration means
-  rewriting the fetchers in `db_ops/update_member_of_parliament.py` and
-  `asset_tools/download_images.py` against the new API — the PTK document
-  store, the parsers and everything downstream (schema, backend, frontend)
-  stay as they are.
+All data comes from **api.eduskunta.fi** (the current Eduskunta open data API;
+the legacy avoindata.eduskunta.fi and its S3 document bucket are retired).
+No API key is required. OpenAPI spec: `https://api.eduskunta.fi/openapi.json`.
+
+- **Be polite to the API.** Requests go sequentially with a 1s pause
+  (`REQUEST_DELAY_SECONDS`). Large search responses arrive as a 302 redirect
+  to a presigned URL, which `requests` follows transparently.
+- **Sessions, speeches, välihuudot** — `python main.py update_speeches`
+  (`db_ops/update_speeches.py`). Plenary sessions are listed via search
+  (category `asiakirja`, type `PTK`, filter `valtiopaivavuosi`); each new
+  session's speeches come from the structured `puheenvuoro` search (speaker
+  with person id, `kellonaika` timestamp, full text). Välihuudot have no
+  entity of their own: they are `[...]` brackets inline in the speech texts,
+  extracted with the name-pattern regex and linked to the speech by
+  construction (`speech_id` known, `doc_position` = bracket offset in the
+  speech text). When the session's record full text is available (newer
+  sessions), brackets found there but in no speech text are kept with
+  `speech_id` NULL (huudot shouted outside any speech). Older sessions have
+  no record full text in the API — only the speech-text välihuudot are kept.
+  One pass per session sets all `processed_documents` flags together.
+- **Session bookkeeping** lives in `processed_documents`, keyed by the
+  synthetic filename `PTK-<num>+<year>-vp.pdf` (same keys the retired PDF
+  pipeline used, so existing rows keep working). Daily runs list only the
+  current year (plus the previous year during the first 14 days of January,
+  for late-published December sessions); a fresh database backfills all
+  configured government years. `--years 2019 2023` overrides the year list.
+  Note: a few old session records do not exist in the new API at all (e.g.
+  PTK 19/2019) — their legacy rows simply stay untouched.
+- **Members** — `python main.py update_member_of_parliament`
+  (`db_ops/update_member_of_parliament.py`). One list request
+  (`/api/v1/reference-data/kansanedustajat`, all MPs ever with an `aktiivinen`
+  flag) plus detail fetches (`/api/v1/kansanedustajat/{id}`) for active and
+  newly discovered members; historical members already in the DB are left
+  untouched. A fresh database backfills everyone. Detail JSON is normalized
+  into the legacy shapes (DD.MM.YYYY date strings in jsonb —
+  `update_government_members.py` parses them with `parse_fi_date` — legacy
+  jsonb key names, lowercased group codes from the `tunnus` prefix before
+  `~`). `--person-ids` refreshes specific members.
+- **Member images are no longer fetched.** The new API has no picture field;
+  `government_members.image` is always NULL and the frontend renders its
+  placeholder. The old images remain in `shared_assets/images` as an archive.
+- **Seating plans** are hand-maintained files (below), loaded by
+  `update_seating_plan`; governments come from the configured list.
 
 ### Governments
 
 Governments and their official term dates are configured in
 `data_management/db_ops/governments.py` (`GOVERNMENTS`). Adding a government
-there automatically extends document downloads and rosters; you must also add
+there automatically extends session backfill and rosters; you must also add
 a seating plan file for it (below). Term intervals are half-open `[start, end)`;
 the sitting government has `end_date: None`.
 
 Key tables:
 - `governments` — the configured list
-- `mp_terms` — MP parliament-group membership periods (parsed from member XML)
+- `mp_terms` — MP parliament-group membership periods (from member details)
 - `government_members` — roster per government, including precomputed
   `valihuuto_count` / `speech_count` (the member endpoints read these directly;
-  keep them precomputed, do not aggregate 85k speeches per request) and the
-  member's official picture name in `image`
+  keep them precomputed, do not aggregate 85k speeches per request); `image`
+  is always NULL (images are no longer fetched)
 - `seating_plan_seats` — the hand-maintained seating plans (see below)
 - `processed_documents` — incremental processing bookkeeping
 
@@ -139,8 +150,8 @@ a page or component: read it with `governmentQuery(request)` /
   crashing the page.
 - Frontend `tsc` is not clean (pre-existing errors in MemberDetails and the
   party charts); `npm run build` is the reliable check, run it after changes.
-- Member `image` may be `null` (no official picture) — render a placeholder,
-  not a broken image.
+- Member `image` is always `null` (images are no longer fetched) — render the
+  placeholder, not a broken image.
 
 ## Conventions
 
