@@ -47,7 +47,11 @@ Europe/Helsinki. Never make scripts non-idempotent — they run daily.
 - **Be polite to the Eduskunta API.** `avoindata.eduskunta.fi` JSON requests go
   sequentially with pauses (`update_member_of_parliament` pages the member
   table ~27 requests). PTK documents come from an S3 bucket and use a small
-  bounded pool (`download_documents.py`). Images are fetched with a short delay.
+  bounded pool (`download_documents.py`). Images are fetched with a short delay
+  by the weekly cron (`download_images`); existing pictures are never
+  re-fetched, and pictures marked missing in `shared_assets/images/missing`
+  are retried only after 90 days. New MPs are discovered by the weekly full
+  member scan (there is no daily new-member check).
 - Documents already on disk are never re-downloaded; documents already in
   `processed_documents` are never re-parsed.
 - **Välihuudot are linked to speeches** by `python main.py update_valihuuto_links`
@@ -63,10 +67,10 @@ Europe/Helsinki. Never make scripts non-idempotent — they run daily.
 - The legacy `avoindata.eduskunta.fi` API is expected to be shut down around the
   end of 2026 (Eduskunta is moving to a new open data API). When planning larger
   changes to `data_management`, check the API's status first. A migration means
-  rewriting the fetchers in `db_ops/update_member_of_parliament.py`,
-  `db_ops/update_seating_of_parliament.py` and `asset_tools/download_images.py`
-  against the new API — the PTK document store, the parsers and everything
-  downstream (schema, backend, frontend) stay as they are.
+  rewriting the fetchers in `db_ops/update_member_of_parliament.py` and
+  `asset_tools/download_images.py` against the new API — the PTK document
+  store, the parsers and everything downstream (schema, backend, frontend)
+  stay as they are.
 
 ### Governments
 

@@ -1,9 +1,10 @@
 import datetime
 import json
+import os
 import unicodedata
 
 from db_ops.db_util import connectToDb
-from db_ops.governments import GOVERNMENTS, parse_date, current_government
+from db_ops.governments import GOVERNMENTS, parse_date
 from db_ops.party_colors import party_color, party_from_group_code
 
 
@@ -24,6 +25,17 @@ def construct_picture_name(person_id, firstname, lastname):
         return without_marks.replace(" ", "")
 
     return f"{ascii_fold(lastname)}-{ascii_fold(firstname)}-web-{person_id}.jpg"
+
+
+# Markers written by download_images for pictures the service does not have.
+# The roster rebuild runs daily but images are only fetched weekly, so the
+# rebuild checks the markers itself: a known-missing picture stays NULL
+# (placeholder in the UI) instead of resurrecting a name that would 404.
+MISSING_MARKERS_DIR = "./assets/images/missing"
+
+
+def picture_is_known_missing(image_name):
+    return os.path.exists(os.path.join(MISSING_MARKERS_DIR, image_name))
 
 
 def member_was_minister_during(minister_roles, start, end):
@@ -75,11 +87,6 @@ def main(args=None):
     cursor.execute("ALTER TABLE government_members DROP COLUMN IF EXISTS present_at_start")
 
     today = datetime.date.today()
-    current = current_government()
-
-    # Current seating carries the official picture names for the sitting government.
-    cursor.execute("SELECT heteka_id, image FROM seating_of_parliament")
-    seating = {row[0]: row[1] for row in cursor.fetchall()}
 
     for government in GOVERNMENTS:
         slug = government["slug"]
@@ -124,10 +131,12 @@ def main(args=None):
             # The latest membership overlapping the government decides the party
             party = sorted(terms, key=lambda t: t[0])[-1][2]
 
-            is_current = government is current
-            image = seating.get(person_id) if is_current else None
-            if image is None:
-                image = construct_picture_name(person_id, firstname, lastname)
+            # Picture names follow the official attachment pattern; pictures
+            # that do not exist under the constructed name show a placeholder
+            # (download_images marks them missing and clears the name).
+            image = construct_picture_name(person_id, firstname, lastname)
+            if picture_is_known_missing(image):
+                image = None
 
             cursor.execute(
                 """

@@ -46,7 +46,6 @@ if [ "$NEED_INIT" = "1" ]; then
     update_step update_governments
     update_step update_seating_plan
     update_step download_documents
-    update_step update_seating_of_parliament
     update_step update_member_of_parliament
     update_step update_valihuudot
     update_step update_speeches
