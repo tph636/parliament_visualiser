@@ -5,7 +5,7 @@
 
 update_step() {
     echo "=== Step: $1 ==="
-    if python main.py "$1"; then
+    if python main.py "$@"; then
         return 0
     fi
     echo "!!! Step '$1' failed; continuing with the remaining steps." >&2

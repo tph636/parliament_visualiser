@@ -10,6 +10,8 @@ def main():
     parser_update_member = subparsers.add_parser('update_member_of_parliament', help='Update member of parliament data')
     parser_update_member.add_argument('--person-ids', nargs='*', type=int, default=None,
                                       help='Refresh only these member ids (default: active + new members)')
+    parser_update_member.add_argument('--full', action='store_true',
+                                      help='Also refresh details of all active members (monthly; default: only new members)')
     parser_update_member.set_defaults(func='db_ops.update_member_of_parliament.main')
 
     # Subcommand for updating governments

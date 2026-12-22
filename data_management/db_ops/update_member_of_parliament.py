@@ -1,10 +1,12 @@
 """Fetch member data from the Eduskunta open data API (api.eduskunta.fi).
 
-Weekly run: one list request (every MP ever, with an active flag), then detail
-fetches for active members and newly discovered ones. Historical members
-already in the database are left untouched — their records are static. On a
-fresh database every member's detail is fetched once (backfill). The
---person-ids mode refreshes specific members on demand.
+Monthly run (cron, first week of the month, --full): one list request (every
+MP ever, with an active flag) plus detail fetches for active and newly
+discovered members — this is also how newly elected MPs are found, within a
+month. Historical members already in the database are left untouched — their
+records are static. On a fresh database every member's detail is fetched once
+(backfill). Running without --full fetches only newly discovered members
+(manual use); --person-ids refreshes specific members on demand.
 
 Detail JSON is normalized into the exact shapes the rest of the pipeline and
 the frontend expect — DD.MM.YYYY date strings, legacy jsonb key names, Finnish
@@ -286,6 +288,7 @@ def upsert_member(cursor, m):
 
 def main(args=None):
     person_ids = getattr(args, "person_ids", None) or []
+    full = getattr(args, "full", False)
     conn, cursor = connectToDb()
     create_tables(cursor)
     conn.commit()
@@ -303,12 +306,17 @@ def main(args=None):
             ids = [m["tunnus"] for m in members]
             print(f"Fresh database: backfilling all {len(ids)} members")
         else:
-            ids = [
-                m["tunnus"]
-                for m in members
-                if m.get("aktiivinen") or int(m["tunnus"]) not in existing
-            ]
-            print(f"Refreshing {len(ids)} active/new members (of {len(members)} total)")
+            new_ids = [m["tunnus"] for m in members if int(m["tunnus"]) not in existing]
+            if full:
+                # Active members plus new discoveries (a new MP is usually
+                # active too — dedupe while keeping order).
+                ids = list(dict.fromkeys(
+                    [m["tunnus"] for m in members if m.get("aktiivinen")] + new_ids
+                ))
+                print(f"Monthly full refresh: {len(ids)} active/new members (of {len(members)} total)")
+            else:
+                ids = new_ids
+                print(f"Weekly list check: {len(ids)} new members (of {len(members)} total)")
 
     done = 0
     for i, pid in enumerate(ids):

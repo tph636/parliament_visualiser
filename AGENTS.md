@@ -74,15 +74,17 @@ No API key is required. OpenAPI spec: `https://api.eduskunta.fi/openapi.json`.
   Note: a few old session records do not exist in the new API at all (e.g.
   PTK 19/2019) — their legacy rows simply stay untouched.
 - **Members** — `python main.py update_member_of_parliament`
-  (`db_ops/update_member_of_parliament.py`). One list request
+  (`db_ops/update_member_of_parliament.py`), run **once a month** (first week
+  of the month, via `--full` in `weekly_update.sh`): one list request
   (`/api/v1/reference-data/kansanedustajat`, all MPs ever with an `aktiivinen`
   flag) plus detail fetches (`/api/v1/kansanedustajat/{id}`) for active and
-  newly discovered members; historical members already in the DB are left
-  untouched. A fresh database backfills everyone. Detail JSON is normalized
-  into the legacy shapes (DD.MM.YYYY date strings in jsonb —
-  `update_government_members.py` parses them with `parse_fi_date` — legacy
-  jsonb key names, lowercased group codes from the `tunnus` prefix before
-  `~`). `--person-ids` refreshes specific members.
+  newly discovered members — new MPs appear within a month. Historical members
+  already in the DB are left untouched. A fresh database backfills everyone.
+  Detail JSON is normalized into the legacy shapes (DD.MM.YYYY date strings in
+  jsonb — `update_government_members.py` parses them with `parse_fi_date` —
+  legacy jsonb key names, lowercased group codes from the `tunnus` prefix
+  before `~`). `--person-ids` refreshes specific members; without `--full`
+  only newly discovered members are fetched (manual use).
 - **Member images are no longer fetched.** The new API has no picture field;
   `government_members.image` is always NULL and the frontend renders its
   placeholder. The old images remain in `shared_assets/images` as an archive.
