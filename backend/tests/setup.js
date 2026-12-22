@@ -73,6 +73,7 @@ async function createValihuudotTable(client) {
       government_id INTEGER REFERENCES governments(id),
       speech_id INTEGER,
       doc_position INTEGER,
+      person_id INTEGER,
       PRIMARY KEY (firstname, lastname, valihuuto, date, huuto_num)
     );
   `;
@@ -91,6 +92,7 @@ async function createSpeechesTable(client) {
       ptk_num SMALLINT NOT NULL,
       ptk_year SMALLINT,
       government_id INTEGER REFERENCES governments(id),
+      person_id INTEGER,
       search_vector tsvector
     );
   `;
@@ -246,20 +248,23 @@ async function populateValihuudot(client) {
   // points at the speech the huuto interrupted (speeches are inserted with
   // serial ids 1-5, in the order of populateSpeeches); it is NULL when the
   // huuto was not linked to any speech.
+  // person_id is set on the current-government rows (id-based join path) and
+  // left NULL on the marin row (name-based fallback path), so the tests
+  // exercise both.
   const huudot = [
-    { firstname: 'Anna', lastname: 'Korhonen', valihuuto: 'Hyvä idea!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 1, government_id: 2, speech_id: 2, doc_position: 100 },
-    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Epärealistista!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 1, government_id: 2, speech_id: 1, doc_position: 50 },
-    { firstname: 'Jari', lastname: 'Virtanen', valihuuto: 'Kannatetaan!', ptk_num: 13, ptk_year: 2024, date: '2024-06-02', huuto_num: 1, government_id: 2, speech_id: 4, doc_position: 70 },
-    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Riittää jo!', ptk_num: 7, ptk_year: 2021, date: '2021-03-03', huuto_num: 1, government_id: 1, speech_id: null, doc_position: null }
+    { firstname: 'Anna', lastname: 'Korhonen', valihuuto: 'Hyvä idea!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 1, government_id: 2, speech_id: 2, doc_position: 100, person_id: 1 },
+    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Epärealistista!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 1, government_id: 2, speech_id: 1, doc_position: 50, person_id: 2 },
+    { firstname: 'Jari', lastname: 'Virtanen', valihuuto: 'Kannatetaan!', ptk_num: 13, ptk_year: 2024, date: '2024-06-02', huuto_num: 1, government_id: 2, speech_id: 4, doc_position: 70, person_id: 3 },
+    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Riittää jo!', ptk_num: 7, ptk_year: 2021, date: '2021-03-03', huuto_num: 1, government_id: 1, speech_id: null, doc_position: null, person_id: null }
   ];
 
   for (const huuto of huudot) {
     await client.query(`
       INSERT INTO valihuudot (
         firstname, lastname, valihuuto,
-        ptk_num, ptk_year, date, huuto_num, government_id, speech_id, doc_position
+        ptk_num, ptk_year, date, huuto_num, government_id, speech_id, doc_position, person_id
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
       ON CONFLICT DO NOTHING
     `, [
       huuto.firstname,
@@ -271,7 +276,8 @@ async function populateValihuudot(client) {
       huuto.huuto_num,
       huuto.government_id,
       huuto.speech_id,
-      huuto.doc_position
+      huuto.doc_position,
+      huuto.person_id
     ]);
   }
 }
@@ -285,7 +291,8 @@ async function populateSpeeches(client) {
       content: 'Tämä on ympäristöasioiden puheenvuoro. Ilmastonmuutos on vakava ongelma.',
       date: '2024-05-01',
       ptk_num: 12,
-      government_id: 2
+      government_id: 2,
+      person_id: 1
     },
     {
       timestamp: '10:30:00',
@@ -294,7 +301,8 @@ async function populateSpeeches(client) {
       content: 'Sosiaaliturvaa on parannettava. Työttömyys on kasvussa.',
       date: '2024-05-01',
       ptk_num: 12,
-      government_id: 2
+      government_id: 2,
+      person_id: 2
     },
     {
       timestamp: '11:00:00',
@@ -303,7 +311,8 @@ async function populateSpeeches(client) {
       content: 'Talouspolitiikka vaatii vastuullisuutta. Budjetti on tasapainotettava.',
       date: '2024-06-02',
       ptk_num: 13,
-      government_id: 2
+      government_id: 2,
+      person_id: 3
     },
     {
       timestamp: '11:15:00',
@@ -312,25 +321,28 @@ async function populateSpeeches(client) {
       content: 'Uusiutuvat energiat ovat tulevaisuus. Vihreä siirtymä on välttämätön.',
       date: '2024-06-02',
       ptk_num: 13,
-      government_id: 2
+      government_id: 2,
+      person_id: 1
     },
     {
+      // person_id left NULL on purpose: exercises the name-based fallback.
       timestamp: '12:00:00',
       firstname: 'Anna',
       lastname: 'Korhonen',
       content: 'Ilmastotavoitteet on saavutettava. Vihreä siirtymä jatkuu.',
       date: '2021-04-01',
       ptk_num: 20,
-      government_id: 1
+      government_id: 1,
+      person_id: null
     }
   ];
 
   for (const speech of speeches) {
     await client.query(`
       INSERT INTO speeches (
-        timestamp, firstname, lastname, content, date, ptk_num, government_id
+        timestamp, firstname, lastname, content, date, ptk_num, government_id, person_id
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
     `, [
       speech.timestamp,
       speech.firstname,
@@ -338,7 +350,8 @@ async function populateSpeeches(client) {
       speech.content,
       speech.date,
       speech.ptk_num,
-      speech.government_id
+      speech.government_id,
+      speech.person_id
     ]);
   }
 }

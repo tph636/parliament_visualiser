@@ -77,6 +77,105 @@ def api_search(category, expression, page_size, fields_exclude=None):
         time.sleep(REQUEST_DELAY_SECONDS)
 
 
+def create_tables(cursor):
+    """Create/upgrade the speeches and valihuudot tables (idempotent).
+
+    person_id links rows to member_of_parliament. It is NULL for historical
+    rows that could not be matched by name — the backend falls back to the
+    name join for those.
+    """
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS speeches (
+            id SERIAL PRIMARY KEY,
+            timestamp TEXT NOT NULL,
+            firstname TEXT NOT NULL,
+            lastname TEXT NOT NULL,
+            content TEXT NOT NULL,
+            date DATE NOT NULL,
+            ptk_num SMALLINT NOT NULL,
+            ptk_year SMALLINT,
+            government_id INTEGER REFERENCES governments(id),
+            person_id INTEGER,
+            search_vector tsvector
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS valihuudot (
+            firstname TEXT NOT NULL,
+            lastname TEXT NOT NULL,
+            valihuuto TEXT NOT NULL,
+            ptk_num SMALLINT NOT NULL,
+            ptk_year SMALLINT,
+            date DATE NOT NULL,
+            huuto_num SMALLINT NOT NULL,
+            government_id INTEGER REFERENCES governments(id),
+            speech_id INTEGER,
+            doc_position INTEGER,
+            person_id INTEGER,
+            PRIMARY KEY (firstname, lastname, valihuuto, date, huuto_num)
+        )
+        """
+    )
+    cursor.execute("ALTER TABLE speeches ADD COLUMN IF NOT EXISTS person_id INTEGER")
+    cursor.execute("ALTER TABLE valihuudot ADD COLUMN IF NOT EXISTS person_id INTEGER")
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS speeches_person_gov_idx ON speeches (person_id, government_id)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS valihuudot_person_gov_idx ON valihuudot (person_id, government_id)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS speeches_search_idx ON speeches USING GIN (search_vector)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS speeches_speaker_gov_idx ON speeches (firstname, lastname, government_id)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS valihuudot_speaker_gov_idx ON valihuudot (firstname, lastname, government_id)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS valihuudot_speech_idx ON valihuudot (speech_id)"
+    )
+    cursor.execute(
+        """
+        CREATE OR REPLACE FUNCTION speeches_search_vector_update()
+        RETURNS trigger AS $$
+        BEGIN
+            NEW.search_vector := to_tsvector('finnish', NEW.content);
+            RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql;
+        """
+    )
+    cursor.execute("DROP TRIGGER IF EXISTS tsvectorupdate ON speeches")
+    cursor.execute(
+        """
+        CREATE TRIGGER tsvectorupdate
+        BEFORE INSERT OR UPDATE ON speeches
+        FOR EACH ROW EXECUTE FUNCTION speeches_search_vector_update();
+        """
+    )
+
+
+def build_name_map(cursor):
+    """(firstname, lastname) -> person_id for names held by exactly one member.
+
+    Used to attribute välihuudot (whose shouter is only known by bracket
+    text) to a person; ambiguous names are left unmapped (person_id NULL).
+    """
+    cursor.execute("SELECT firstname, lastname, person_id FROM member_of_parliament")
+    counts = {}
+    ids = {}
+    for firstname, lastname, person_id in cursor.fetchall():
+        key = (firstname, lastname)
+        counts[key] = counts.get(key, 0) + 1
+        ids[key] = person_id
+    return {key: ids[key] for key in counts if counts[key] == 1}
+
+
 def list_sessions(year):
     """All PTK session records of a year: (ptk_num, ptk_year, filename, session_date)."""
     expression = {
@@ -174,7 +273,7 @@ def years_to_list(cursor):
     return sorted(y for y in years if y in configured)
 
 
-def process_session(cursor, ptk_num, ptk_year, filename, session_date, tunnus):
+def process_session(cursor, ptk_num, ptk_year, filename, session_date, tunnus, name_map):
     """Fetch and store one session: speeches, välihuudot, and their links.
 
     Välihuudot are extracted from the structured speech texts (a bracket inside
@@ -209,9 +308,9 @@ def process_session(cursor, ptk_num, ptk_year, filename, session_date, tunnus):
             """
             INSERT INTO valihuudot (
                 firstname, lastname, valihuuto, ptk_num, ptk_year, date,
-                huuto_num, government_id, speech_id, doc_position
+                huuto_num, government_id, speech_id, doc_position, person_id
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (firstname, lastname, valihuuto, date, huuto_num) DO NOTHING
             """,
             (
@@ -225,6 +324,7 @@ def process_session(cursor, ptk_num, ptk_year, filename, session_date, tunnus):
                 government_id,
                 speech_id,
                 position,
+                name_map.get((firstname, lastname)),
             ),
         )
         huuto_count += 1
@@ -240,9 +340,9 @@ def process_session(cursor, ptk_num, ptk_year, filename, session_date, tunnus):
             """
             INSERT INTO speeches (
                 timestamp, firstname, lastname, content, date,
-                ptk_num, ptk_year, government_id
+                ptk_num, ptk_year, government_id, person_id
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
             (
@@ -254,6 +354,7 @@ def process_session(cursor, ptk_num, ptk_year, filename, session_date, tunnus):
                 ptk_num,
                 ptk_year,
                 government_id,
+                int(puhuja["henkilonro"]) if puhuja.get("henkilonro") else None,
             ),
         )
         speech_id = cursor.fetchone()[0]
@@ -280,6 +381,8 @@ def process_session(cursor, ptk_num, ptk_year, filename, session_date, tunnus):
 def main(args=None):
     conn, cursor = connectToDb()
     create_processed_documents_table(cursor)
+    create_tables(cursor)
+    name_map = build_name_map(cursor)
     conn.commit()
 
     years = getattr(args, "years", None) or years_to_list(cursor)
@@ -291,7 +394,9 @@ def main(args=None):
             tunnus = f"PTK {ptk_num}/{ptk_year} vp"
             print(f"Processing: {filename}")
             try:
-                speech_count = process_session(cursor, ptk_num, ptk_year, filename, session_date, tunnus)
+                speech_count = process_session(
+                    cursor, ptk_num, ptk_year, filename, session_date, tunnus, name_map
+                )
                 # A recent session with no speeches yet may simply not be
                 # indexed; roll back so the next run retries it. Older
                 # 0-speech sessions are genuinely procedural and get marked.

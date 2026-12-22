@@ -56,7 +56,11 @@ No API key is required. OpenAPI spec: `https://api.eduskunta.fi/openapi.json`.
   (`db_ops/update_speeches.py`). Plenary sessions are listed via search
   (category `asiakirja`, type `PTK`, filter `valtiopaivavuosi`); each new
   session's speeches come from the structured `puheenvuoro` search (speaker
-  with person id, `kellonaika` timestamp, full text). Välihuudot have no
+  with person id, `kellonaika` timestamp, full text). `speeches.person_id`
+  is filled from `puhuja.henkilonro`; `valihuudot.person_id` is resolved
+  best-effort from the bracket name (unique names only). Historical rows
+  without `person_id` are joined by name as a fallback (backend and the
+  roster count queries both do id-first, name-fallback). Välihuudot have no
   entity of their own: they are `[...]` brackets inline in the speech texts,
   extracted with the name-pattern regex and linked to the speech by
   construction (`speech_id` known, `doc_position` = bracket offset in the
@@ -134,6 +138,8 @@ a page or component: read it with `governmentQuery(request)` /
 - Endpoints accept `?government=` and default to the current government;
   unknown slug → 404 JSON.
 - Member counts come from `government_members`; keep queries fast.
+- Member joins use `person_id` where present, with a name-based fallback for
+  historical `speeches`/`valihuudot` rows that have no `person_id`.
 - Tests: `npm test` in `backend/` (Jest + testcontainers, requires a working
   Docker daemon; each suite starts its own postgres:16 container). CI runs them
   on push (`.github/workflows/testing.yml`). `tests/setup.js` defines the test

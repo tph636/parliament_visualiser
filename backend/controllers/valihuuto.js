@@ -36,8 +36,12 @@ valihuutoRouter.get('/:person_id/:page', async (request, response) => {
         ON
           gm.government_id = $2
           AND gm.person_id = $1
-          AND gm.firstname = v.firstname
-          AND gm.lastname = v.lastname
+          AND (
+               v.person_id = gm.person_id
+               OR (v.person_id IS NULL
+                   AND gm.firstname = v.firstname
+                   AND gm.lastname = v.lastname)
+              )
         LEFT JOIN speeches s
           ON s.id = v.speech_id
         WHERE
@@ -52,8 +56,12 @@ valihuutoRouter.get('/:person_id/:page', async (request, response) => {
         INNER JOIN government_members gm
         ON gm.government_id = $2
           AND gm.person_id = $1
-          AND gm.firstname = v.firstname
-          AND gm.lastname = v.lastname
+          AND (
+               v.person_id = gm.person_id
+               OR (v.person_id IS NULL
+                   AND gm.firstname = v.firstname
+                   AND gm.lastname = v.lastname)
+              )
         WHERE v.government_id = $2
       `, [person_id, government.id])
     ]);

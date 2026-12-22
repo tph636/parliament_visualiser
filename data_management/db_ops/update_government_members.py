@@ -145,14 +145,34 @@ def main(args=None):
 
     # Precomputed counts keep the member list endpoint fast (the API serves
     # them straight from these columns instead of aggregating every request).
+    # Counts are matched by person_id where available, with a name-based
+    # fallback for historical rows that have no person_id. Roster rows are
+    # re-inserted with count 0 above, so the id-based pass sets the count and
+    # the fallback pass adds the name-matched remainder.
     cursor.execute(
         """
         UPDATE government_members gm
         SET valihuuto_count = COALESCE(sub.n, 0)
         FROM (
+            SELECT government_id, person_id,
+                   COUNT(DISTINCT valihuuto) AS n
+            FROM valihuudot
+            WHERE person_id IS NOT NULL
+            GROUP BY government_id, person_id
+        ) sub
+        WHERE sub.government_id = gm.government_id
+          AND sub.person_id = gm.person_id
+    """
+    )
+    cursor.execute(
+        """
+        UPDATE government_members gm
+        SET valihuuto_count = gm.valihuuto_count + COALESCE(sub.n, 0)
+        FROM (
             SELECT government_id, firstname, lastname,
                    COUNT(DISTINCT valihuuto) AS n
             FROM valihuudot
+            WHERE person_id IS NULL
             GROUP BY government_id, firstname, lastname
         ) sub
         WHERE sub.government_id = gm.government_id
@@ -165,9 +185,25 @@ def main(args=None):
         UPDATE government_members gm
         SET speech_count = COALESCE(sub.n, 0)
         FROM (
+            SELECT government_id, person_id,
+                   COUNT(*) AS n
+            FROM speeches
+            WHERE person_id IS NOT NULL
+            GROUP BY government_id, person_id
+        ) sub
+        WHERE sub.government_id = gm.government_id
+          AND sub.person_id = gm.person_id
+    """
+    )
+    cursor.execute(
+        """
+        UPDATE government_members gm
+        SET speech_count = gm.speech_count + COALESCE(sub.n, 0)
+        FROM (
             SELECT government_id, firstname, lastname,
                    COUNT(*) AS n
             FROM speeches
+            WHERE person_id IS NULL
             GROUP BY government_id, firstname, lastname
         ) sub
         WHERE sub.government_id = gm.government_id
@@ -175,8 +211,6 @@ def main(args=None):
           AND sub.lastname = gm.lastname
     """
     )
-    cursor.execute("UPDATE government_members SET valihuuto_count = 0 WHERE valihuuto_count IS NULL")
-    cursor.execute("UPDATE government_members SET speech_count = 0 WHERE speech_count IS NULL")
 
     conn.commit()
     cursor.close()
