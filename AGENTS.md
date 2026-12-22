@@ -54,6 +54,12 @@ Europe/Helsinki. Never make scripts non-idempotent — they run daily.
   member scan (there is no daily new-member check).
 - Documents already on disk are never re-downloaded; documents already in
   `processed_documents` are never re-parsed.
+- Finished PTK years are never probed again: `download_documents.py` writes a
+  `.complete` marker in a year's folder once a past year is confirmed finished
+  (genuine 404 + 14-day grace after year end, so late December sessions are
+  still caught). Marked years are skipped, so the daily cron probes only the
+  current year (~1 request/day). Fresh inits backfill all years — no markers
+  exist yet.
 - **Välihuudot are linked to speeches** by `python main.py update_valihuuto_links`
   (runs after `update_speeches` in the init and the daily cron): PTK minutes
   record interjections as bracketed remarks inline in the speech they
