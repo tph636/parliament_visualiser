@@ -2,9 +2,9 @@
 # Weekly maintenance, run by cron. Refreshes governments, reloads the seating
 # plans and rebuilds the government rosters (all local/DB work, no API calls).
 # Member data is fetched once a month instead: in the first week of the month
-# the full member update runs (list + active and newly discovered members,
-# which is also how newly elected MPs are found). Steps fail independently:
-# one broken step does not skip the rest of the update.
+# the member update runs (one search request returns every member with full
+# details, which is also how newly elected MPs are found). Steps fail
+# independently: one broken step does not skip the rest of the update.
 set -e
 cd /app
 
@@ -21,7 +21,7 @@ UPDATE_FAILED=0
 
 update_step update_governments
 if (( 10#$(date +%d) <= 7 )); then
-    update_step update_member_of_parliament --full
+    update_step update_member_of_parliament
 fi
 update_step update_seating_plan
 update_step update_government_members

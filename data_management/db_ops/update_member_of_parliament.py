@@ -1,12 +1,12 @@
 """Fetch member data from the Eduskunta open data API (api.eduskunta.fi).
 
-Monthly run (cron, first week of the month, --full): one list request (every
-MP ever, with an active flag) plus detail fetches for active and newly
-discovered members — this is also how newly elected MPs are found, within a
-month. Historical members already in the database are left untouched — their
-records are static. On a fresh database every member's detail is fetched once
-(backfill). Running without --full fetches only newly discovered members
-(manual use); --person-ids refreshes specific members on demand.
+One search request (category kansanedustaja, maxResults 10000) returns every
+MP ever with full details — the same JSON the detail endpoint serves, verified
+field-for-field. The run is made once a month (cron, first week of the month);
+it refreshes all members, which is also how newly elected MPs are found,
+within a month. On a fresh database the same single request backfills
+everything. --person-ids filters the one response to specific members
+(manual use).
 
 Detail JSON is normalized into the exact shapes the rest of the pipeline and
 the frontend expect — DD.MM.YYYY date strings, legacy jsonb key names, Finnish
@@ -16,15 +16,12 @@ db_ops/update_government_members.py parses them with parse_fi_date.
 """
 
 import datetime
-import time
 
 import requests
 
 from db_ops.db_util import connectToDb
 
-LIST_URL = "https://api.eduskunta.fi/api/v1/reference-data/kansanedustajat"
-DETAIL_URL = "https://api.eduskunta.fi/api/v1/kansanedustajat/{}"
-REQUEST_DELAY_SECONDS = 1.0
+SEARCH_URL = "https://api.eduskunta.fi/api/v1/search"
 
 
 def iso_to_fi(value):
@@ -211,10 +208,33 @@ def create_tables(cursor):
     )
 
 
-def fetch_detail(person_id):
-    response = requests.get(DETAIL_URL.format(person_id), timeout=60)
-    response.raise_for_status()
-    return response.json()
+def fetch_all_members():
+    """Every member with full details, via the search API (paginated).
+
+    Large responses arrive as a 302 redirect to a presigned URL, which
+    requests follows transparently. Each result wraps the member JSON —
+    identical to the detail endpoint's response — under 'kansanedustaja'.
+    """
+    members = []
+    start = 0
+    while True:
+        body = {
+            "category": "kansanedustaja",
+            "query": "",
+            "maxResults": 10000,
+            "startFromIndex": start,
+            "combinedSearch": False,
+            "sort": [],
+        }
+        response = requests.post(SEARCH_URL, json=body, timeout=120)
+        response.raise_for_status()
+        payload = response.json()
+        batch = payload.get("results", [])
+        members.extend(r.get("kansanedustaja") or {} for r in batch)
+        total = payload.get("searchMetadata", {}).get("totalResultCount", 0)
+        start += len(batch)
+        if not batch or start >= total:
+            return members
 
 
 def upsert_member(cursor, m):
@@ -288,46 +308,27 @@ def upsert_member(cursor, m):
 
 def main(args=None):
     person_ids = getattr(args, "person_ids", None) or []
-    full = getattr(args, "full", False)
     conn, cursor = connectToDb()
     create_tables(cursor)
     conn.commit()
 
+    members = fetch_all_members()
     if person_ids:
-        ids = [str(i) for i in person_ids]
-        print(f"Refreshing {len(ids)} requested members")
+        wanted = {int(i) for i in person_ids}
+        members = [m for m in members if int(m.get("henkilonro") or 0) in wanted]
+        print(f"Refreshing {len(members)} requested members")
     else:
-        response = requests.get(LIST_URL, timeout=60)
-        response.raise_for_status()
-        members = response.json()
-        cursor.execute("SELECT person_id FROM member_of_parliament")
-        existing = {row[0] for row in cursor.fetchall()}
-        if not existing:
-            ids = [m["tunnus"] for m in members]
-            print(f"Fresh database: backfilling all {len(ids)} members")
-        else:
-            new_ids = [m["tunnus"] for m in members if int(m["tunnus"]) not in existing]
-            if full:
-                # Active members plus new discoveries (a new MP is usually
-                # active too — dedupe while keeping order).
-                ids = list(dict.fromkeys(
-                    [m["tunnus"] for m in members if m.get("aktiivinen")] + new_ids
-                ))
-                print(f"Monthly full refresh: {len(ids)} active/new members (of {len(members)} total)")
-            else:
-                ids = new_ids
-                print(f"Weekly list check: {len(ids)} new members (of {len(members)} total)")
+        print(f"Fetched {len(members)} members in one request")
 
     done = 0
-    for i, pid in enumerate(ids):
+    for i, d in enumerate(members):
         try:
-            upsert_member(cursor, normalize_member(fetch_detail(pid)))
+            upsert_member(cursor, normalize_member(d))
             done += 1
         except Exception as e:
-            print(f"Failed to fetch member {pid}: {e}")
-        if i % 20 == 19:
+            print(f"Failed to process member {d.get('henkilonro')}: {e}")
+        if i % 100 == 99:
             conn.commit()
-        time.sleep(REQUEST_DELAY_SECONDS)
 
     conn.commit()
     cursor.close()
