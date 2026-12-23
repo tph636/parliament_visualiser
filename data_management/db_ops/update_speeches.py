@@ -10,12 +10,11 @@ contains the same bracket (speech_id is known by construction; doc_position
 is the bracket's offset in the speech text). Huudot shouted outside any
 speech are not captured. All of it happens in one pass per session.
 
-Bookkeeping lives in processed_documents, keyed by the synthetic filename
-PTK-<num>+<year>-vp.pdf (the same keys the retired PDF pipeline used, so
-existing rows keep working). Daily runs list only the current year — plus the
-previous year during the January grace period, since December sessions can be
-published late. A fresh database (no processed_documents rows) backfills all
-configured government years.
+Bookkeeping lives in processed_documents, keyed by the session's API
+eduskuntatunnus (e.g. "PTK 30/2025 vp"). Daily runs list only the current
+year — plus the previous year during the January grace period, since
+December sessions can be published late. A fresh database (no
+processed_documents rows) backfills all configured government years.
 """
 
 import datetime
@@ -29,8 +28,8 @@ from db_ops.documents import (
     create_processed_documents_table,
     mark_session_processed,
     record_document,
-    session_filename,
     session_is_processed,
+    session_key,
 )
 from db_ops.governments import government_years, resolve_government
 
@@ -77,11 +76,11 @@ def api_search(category, expression, page_size, fields_exclude=None):
 
 
 def create_tables(cursor):
-    """Create/upgrade the speeches and valihuudot tables (idempotent).
+    """Create the speeches and valihuudot tables (idempotent).
 
-    person_id links rows to member_of_parliament. It is NULL for historical
-    rows that could not be matched by name — the backend falls back to the
-    name join for those.
+    person_id links rows to member_of_parliament. It is NULL when the API
+    provides no henkilonro for a speaker or a huudo's shouter name is
+    ambiguous — the backend falls back to the name join for those rows.
     """
     cursor.execute(
         """
@@ -118,8 +117,6 @@ def create_tables(cursor):
         )
         """
     )
-    cursor.execute("ALTER TABLE speeches ADD COLUMN IF NOT EXISTS person_id INTEGER")
-    cursor.execute("ALTER TABLE valihuudot ADD COLUMN IF NOT EXISTS person_id INTEGER")
     cursor.execute(
         "CREATE INDEX IF NOT EXISTS speeches_person_gov_idx ON speeches (person_id, government_id)"
     )
@@ -176,7 +173,7 @@ def build_name_map(cursor):
 
 
 def list_sessions(year):
-    """All PTK session records of a year: (ptk_num, ptk_year, filename, session_date)."""
+    """All PTK session records of a year: (ptk_num, ptk_year, key, session_date)."""
     expression = {
         "and": [
             {"property": "asiakirjatyyppikoodi", "match": "PTK"},
@@ -197,7 +194,7 @@ def list_sessions(year):
         session_date = None
         if doc.get("laadintapvm"):
             session_date = datetime.date.fromisoformat(doc["laadintapvm"])
-        sessions.append((ptk_num, ptk_year, session_filename(ptk_num, ptk_year), session_date))
+        sessions.append((ptk_num, ptk_year, session_key(ptk_num, ptk_year), session_date))
     return sessions
 
 
@@ -228,7 +225,7 @@ def extract_huudot(text):
     """All [...] brackets in a text: (cleaned bracket, position, [(firstname, lastname, sentence), ...]).
 
     Brackets that are not 'Name: sentence' (e.g. [Puhemies koputtaa]) yield no
-    huudot, exactly as in the retired PDF-era parser.
+    huudot.
     """
     found = []
     for match in BRACKET_PATTERN.finditer(text):
@@ -260,7 +257,7 @@ def years_to_list(cursor):
     return sorted(y for y in years if y in configured)
 
 
-def process_session(cursor, ptk_num, ptk_year, filename, session_date, name_map):
+def process_session(cursor, ptk_num, ptk_year, key, session_date, name_map):
     """Fetch and store one session: speeches, välihuudot, and their links.
 
     Välihuudot are extracted from the structured speech texts (a bracket inside
@@ -276,7 +273,7 @@ def process_session(cursor, ptk_num, ptk_year, filename, session_date, name_map)
         row = cursor.fetchone()
         government_id = row[0] if row else None
 
-    record_document(cursor, filename, ptk_year, ptk_num, session_date, government_id)
+    record_document(cursor, key, ptk_year, ptk_num, session_date, government_id)
 
     huuto_counts = {}
     speech_count = 0
@@ -345,7 +342,7 @@ def process_session(cursor, ptk_num, ptk_year, filename, session_date, name_map)
             for ef, el, sentence in speakers:
                 insert_huuto(ef, el, sentence, speech_id, position)
 
-    mark_session_processed(cursor, filename)
+    mark_session_processed(cursor, key)
     print(f"  {speech_count} speeches, {huuto_count} välihuudot")
     return speech_count
 
@@ -360,13 +357,13 @@ def main(args=None):
     years = getattr(args, "years", None) or years_to_list(cursor)
     processed = 0
     for year in years:
-        for ptk_num, ptk_year, filename, session_date in list_sessions(year):
-            if session_is_processed(cursor, filename):
+        for ptk_num, ptk_year, key, session_date in list_sessions(year):
+            if session_is_processed(cursor, key):
                 continue
-            print(f"Processing: {filename}")
+            print(f"Processing: {key}")
             try:
                 speech_count = process_session(
-                    cursor, ptk_num, ptk_year, filename, session_date, name_map
+                    cursor, ptk_num, ptk_year, key, session_date, name_map
                 )
                 # A recent session with no speeches yet may simply not be
                 # indexed; roll back so the next run retries it. Older
@@ -383,7 +380,7 @@ def main(args=None):
                 processed += 1
             except Exception as e:
                 conn.rollback()
-                print(f"Failed to process {filename}: {e}")
+                print(f"Failed to process {key}: {e}")
             time.sleep(REQUEST_DELAY_SECONDS)
 
     cursor.close()

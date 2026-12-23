@@ -1,10 +1,10 @@
 ## About This Project
 
-This project is a visualization tool for Finnish Parliament data that aggregates information from the Finnish Parliament's open data API. Documents, data, and images are downloaded from the Finnish Parliament's open data sources and processed using regex patterns to extract relevant information. All this processed data is stored in a PostgreSQL database, allowing for fast specialized queries without needing to access the Parliament's databases directly. The entire setup and data downloading process is automated using Docker containers, which handle the initial data fetching, processing, and database population. The frontend provides an interactive web interface that visualizes this data, allowing users to explore member information, speeches, interjections (välihuudot), and party statistics in an intuitive way. This project is ongoing.
+This project is a visualization tool for Finnish Parliament data. All data comes from Eduskunta's official open data API (`https://api.eduskunta.fi`) as structured data — member records, plenary session speeches and interjections (välihuudot) are fetched directly, with no document parsing. The data is stored in a PostgreSQL database, allowing for fast specialized queries without needing to access the Parliament's databases directly. The entire setup and data fetching process is automated using Docker containers, which handle the initial data fetching and database population. The frontend provides an interactive web interface that visualizes this data, allowing users to explore member information, speeches, interjections (välihuudot), and party statistics in an intuitive way. This project is ongoing.
 
 ### Governments
 
-Data is organized by government (hallitus). The supported governments and their official term dates are configured in `data_management/db_ops/governments.py`; adding an older government there automatically extends downloads and rosters to cover it. Out of the box the following are included:
+Data is organized by government (hallitus). The supported governments and their official term dates are configured in `data_management/db_ops/governments.py`; adding an older government there automatically extends the session backfill and rosters to cover it. Out of the box the following are included:
 
 | Government | Term |
 |---|---|
@@ -18,20 +18,21 @@ Visitors choose the government in the sidebar, and all data — member rosters, 
 
 The `data_management` container initializes all data on first start and then keeps it up to date with cron (Europe/Helsinki):
 
-- daily at 04:00 — download new PTK documents, refresh the current seating, fetch newly seated members, process documents not yet in the database, rebuild government rosters, and download missing member pictures
-- Sundays at 03:00 — full re-scan of the member table from the open data API
+- daily at 04:00 — list the current year's plenary sessions, fetch speeches and välihuudot of any new sessions (one pass per session), reload the seating plans, rebuild government rosters
+- Sundays at 03:00 — reload governments and seating plans, rebuild rosters; in the first week of the month also refresh member data (one search request returns every member with full details, so newly elected MPs appear within a month)
 
-All requests against the Eduskunta open data API are made sequentially with pauses in between; documents already downloaded and processed are never fetched or parsed twice.
+Requests against the Eduskunta open data API are made sequentially with pauses in between; sessions already in the database are never fetched twice. A fresh start backfills all configured government years — allow over an hour.
 
-### Data sources and deprecation notice
+### Data sources
 
-The data pipeline uses Eduskunta's official open data:
+All data comes from Eduskunta's current open data API, `https://api.eduskunta.fi` (no API key required; OpenAPI spec at `/openapi.json`):
 
-- Member, seating and government data: `https://avoindata.eduskunta.fi/api/v1/...` (JSON/XML)
-- PTK plenary minutes (PDF): Eduskunta's public document store (`eduskunta-avoindata-documents-prod` S3 bucket)
-- Member pictures: `https://avoindata.eduskunta.fi/attachment/member/pictures/...`
+- Members: one search request (category `kansanedustaja`) returns every MP ever with full details
+- Plenary sessions: listed via search (category `asiakirja`, type `PTK`)
+- Speeches: structured `puheenvuoro` entities per session (speaker with person id, timestamp, full text)
+- Välihuudot: no entity of their own — extracted from `[...]` brackets inline in the speech texts and linked to the speech they interrupted
 
-**Deprecation notice:** the legacy `avoindata.eduskunta.fi` API used by `data_management` is expected to be shut down around the end of 2026, when Eduskunta moves to its new open data API. When that happens, the download and parsing scripts in `data_management/db_ops/` and `data_management/asset_tools/` need to be migrated to the new API. The database schema, backend and frontend are independent of this and will keep working once the pipeline is migrated.
+Member pictures are not available in this API, so the frontend renders a placeholder portrait.
 
 # Docker Setup Guide
 
@@ -76,7 +77,7 @@ Before you begin, ensure you have the following installed on your system:
    ```
 
 
-4. **Wait for the setup/download**
+4. **Wait for the initialization**
 
    You can follow the initialization via logs:
 

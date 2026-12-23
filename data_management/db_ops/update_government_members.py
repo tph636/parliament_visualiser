@@ -55,11 +55,6 @@ def main(args=None):
         )
     """
     )
-    cursor.execute("ALTER TABLE government_members ADD COLUMN IF NOT EXISTS valihuuto_count INTEGER NOT NULL DEFAULT 0")
-    cursor.execute("ALTER TABLE government_members ADD COLUMN IF NOT EXISTS speech_count INTEGER NOT NULL DEFAULT 0")
-    # Columns from the old member-based seating plan; nothing reads them anymore
-    cursor.execute("ALTER TABLE government_members DROP COLUMN IF EXISTS seat_number")
-    cursor.execute("ALTER TABLE government_members DROP COLUMN IF EXISTS present_at_start")
 
     today = datetime.date.today()
 

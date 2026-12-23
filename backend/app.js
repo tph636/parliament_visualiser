@@ -9,16 +9,6 @@ app.use(cors());
 app.use(require('compression')());
 app.use(middleware.apiCacheControl);
 
-app.use(
-  '/images/low-res',
-  express.static('/app/assets/images/low-res', { maxAge: '30d' })
-);
-
-app.use(
-  '/images/high-res',
-  express.static('/app/assets/images/high-res', { maxAge: '30d' })
-);
-
 app.use(middleware.requestLogger);
 
 // Routers

@@ -15,14 +15,13 @@ Four services (see `compose.dev.yaml` / `compose.prod.yaml`):
 | Service | Stack | Notes |
 |---|---|---|
 | `postgres` | postgres:16 | Data lives in the `postgres_data` volume |
-| `backend` | Node 20, Express | REST API under `/api` (the `/images` route is unused: member images are no longer fetched) |
+| `backend` | Node 20, Express | REST API under `/api` |
 | `data_management` | Python 3.12 | Fetches sessions and members from api.eduskunta.fi, populates the DB, runs cron |
 | `frontend` | React Router v7 (SSR), Vite, Chart.js | react-router framework mode, `ssr: true` |
-| `nginx` | nginx:alpine | Production only: proxies `/` to frontend, `/api` and `/images` to backend |
+| `nginx` | nginx:alpine | Production only: proxies `/` to frontend, `/api` to backend |
 
-`./shared_assets` is bind-mounted and persists on the host across container
-rebuilds. It still holds the old PTK PDFs and member images as an archive;
-the pipeline no longer reads or writes them.
+`./shared_assets` still holds the old PTK PDFs and member images as a local
+archive; nothing mounts or reads it anymore.
 
 ## Running
 
@@ -35,7 +34,8 @@ docker logs -f parliament_visualiser-data_management-1   # follow initial downlo
 
 Development site: `localhost:3001`, API: `localhost:3000`.
 First start backfills all plenary sessions and members from the open data API
-(one request per session/member with a 1s pause — allow over an hour);
+(members in a single request; one speech search per session with a 1s pause —
+allow over an hour);
 `docker compose down` keeps the data (only `down -v` wipes it).
 
 ## Data pipeline (data_management)
@@ -58,20 +58,19 @@ No API key is required. OpenAPI spec: `https://api.eduskunta.fi/openapi.json`.
   session's speeches come from the structured `puheenvuoro` search (speaker
   with person id, `kellonaika` timestamp, full text). `speeches.person_id`
   is filled from `puhuja.henkilonro`; `valihuudot.person_id` is resolved
-  best-effort from the bracket name (unique names only). Historical rows
-  without `person_id` are joined by name as a fallback (backend and the
+  best-effort from the bracket name (unique names only). Rows without
+  `person_id` (no `henkilonro` in the API, ambiguous shouter names) are
+  joined by name as a fallback (backend and the
   roster count queries both do id-first, name-fallback). Välihuudot have no
   entity of their own: they are `[...]` brackets inline in the speech texts,
   extracted with the name-pattern regex and linked to the speech by
   construction (`speech_id` known, `doc_position` = bracket offset in the
-  speech text). When the session's record full text is available (newer
-  sessions), brackets found there but in no speech text are kept with
-  `speech_id` NULL (huudot shouted outside any speech). Older sessions have
-  no record full text in the API — only the speech-text välihuudot are kept.
-  One pass per session sets all `processed_documents` flags together.
+  speech text). Huudot shouted outside any speech are not captured (the
+  record full-text fetch was removed). One pass per session sets the single
+  `processed_documents.processed` flag.
 - **Session bookkeeping** lives in `processed_documents`, keyed by the
-  synthetic filename `PTK-<num>+<year>-vp.pdf` (same keys the retired PDF
-  pipeline used, so existing rows keep working). Daily runs list only the
+  session's API eduskuntatunnus (e.g. `PTK 30/2025 vp`), with one `processed`
+  flag. Daily runs list only the
   current year (plus the previous year during the first 14 days of January,
   for late-published December sessions); a fresh database backfills all
   configured government years. `--years 2019 2023` overrides the year list.
@@ -79,16 +78,16 @@ No API key is required. OpenAPI spec: `https://api.eduskunta.fi/openapi.json`.
   PTK 19/2019) — their legacy rows simply stay untouched.
 - **Members** — `python main.py update_member_of_parliament`
   (`db_ops/update_member_of_parliament.py`), run **once a month** (first week
-  of the month, via `--full` in `weekly_update.sh`): one list request
-  (`/api/v1/reference-data/kansanedustajat`, all MPs ever with an `aktiivinen`
-  flag) plus detail fetches (`/api/v1/kansanedustajat/{id}`) for active and
-  newly discovered members — new MPs appear within a month. Historical members
-  already in the DB are left untouched. A fresh database backfills everyone.
-  Detail JSON is normalized into the legacy shapes (DD.MM.YYYY date strings in
-  jsonb — `update_government_members.py` parses them with `parse_fi_date` —
-  legacy jsonb key names, lowercased group codes from the `tunnus` prefix
-  before `~`). `--person-ids` refreshes specific members; without `--full`
-  only newly discovered members are fetched (manual use).
+  of the month, via `weekly_update.sh`): a single search request
+  (`POST /api/v1/search`, category `kansanedustaja`, `maxResults` 10000)
+  returns every MP ever with full details — the same JSON the detail endpoint
+  serves, verified field-for-field — and all members are upserted, so new MPs
+  appear within a month. A fresh database backfills everyone with the same
+  single request. Detail JSON is normalized into the legacy shapes
+  (DD.MM.YYYY date strings in jsonb — `update_government_members.py` parses
+  them with `parse_fi_date` — legacy jsonb key names, lowercased group codes
+  from the `tunnus` prefix before `~`). `--person-ids` filters the one
+  response to specific members (manual use).
 - **Member images are no longer fetched.** The new API has no picture field;
   `government_members.image` is always NULL and the frontend renders its
   placeholder. The old images remain in `shared_assets/images` as an archive.
@@ -139,7 +138,8 @@ a page or component: read it with `governmentQuery(request)` /
   unknown slug → 404 JSON.
 - Member counts come from `government_members`; keep queries fast.
 - Member joins use `person_id` where present, with a name-based fallback for
-  historical `speeches`/`valihuudot` rows that have no `person_id`.
+  rows where the API provided no `person_id` (speaker without `henkilonro`,
+  ambiguous huudo shouter names).
 - Tests: `npm test` in `backend/` (Jest + testcontainers, requires a working
   Docker daemon; each suite starts its own postgres:16 container). CI runs them
   on push (`.github/workflows/testing.yml`). `tests/setup.js` defines the test
