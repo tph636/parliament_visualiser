@@ -137,16 +137,8 @@ speechRouter.get('/:hetekaId', async (request, response) => {
           plainto_tsquery('finnish', $2)
         ) AS rank
       FROM speeches
-      JOIN government_members
-        ON government_members.government_id = $3
-       AND government_members.person_id = $1
-       AND (
-            speeches.person_id = government_members.person_id
-            OR (speeches.person_id IS NULL
-                AND government_members.firstname = speeches.firstname
-                AND government_members.lastname = speeches.lastname)
-           )
       WHERE speeches.government_id = $3
+        AND speeches.person_id = $1
         AND speeches.search_vector @@ plainto_tsquery('finnish', $2)
       ORDER BY speeches.date DESC, rank DESC
       LIMIT $4 OFFSET $5;
@@ -157,16 +149,8 @@ speechRouter.get('/:hetekaId', async (request, response) => {
         `
       SELECT COUNT(*) AS total
       FROM speeches
-      JOIN government_members
-        ON government_members.government_id = $3
-       AND government_members.person_id = $1
-       AND (
-            speeches.person_id = government_members.person_id
-            OR (speeches.person_id IS NULL
-                AND government_members.firstname = speeches.firstname
-                AND government_members.lastname = speeches.lastname)
-           )
       WHERE speeches.government_id = $3
+        AND speeches.person_id = $1
         AND speeches.search_vector @@ plainto_tsquery('finnish', $2)
       `,
         [hetekaId, q, government.id]

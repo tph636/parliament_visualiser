@@ -248,14 +248,12 @@ async function populateValihuudot(client) {
   // points at the speech the huuto interrupted (speeches are inserted with
   // serial ids 1-5, in the order of populateSpeeches); it is NULL when the
   // huuto was not linked to any speech.
-  // person_id is set on the current-government rows (id-based join path) and
-  // left NULL on the marin row (name-based fallback path), so the tests
-  // exercise both.
+  // person_id is set on every row; joins are person_id-only.
   const huudot = [
     { firstname: 'Anna', lastname: 'Korhonen', valihuuto: 'Hyvä idea!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 1, government_id: 2, speech_id: 2, doc_position: 100, person_id: 1 },
     { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Epärealistista!', ptk_num: 12, ptk_year: 2024, date: '2024-05-01', huuto_num: 1, government_id: 2, speech_id: 1, doc_position: 50, person_id: 2 },
     { firstname: 'Jari', lastname: 'Virtanen', valihuuto: 'Kannatetaan!', ptk_num: 13, ptk_year: 2024, date: '2024-06-02', huuto_num: 1, government_id: 2, speech_id: 4, doc_position: 70, person_id: 3 },
-    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Riittää jo!', ptk_num: 7, ptk_year: 2021, date: '2021-03-03', huuto_num: 1, government_id: 1, speech_id: null, doc_position: null, person_id: null }
+    { firstname: 'Mikko', lastname: 'Laine', valihuuto: 'Riittää jo!', ptk_num: 7, ptk_year: 2021, date: '2021-03-03', huuto_num: 1, government_id: 1, speech_id: null, doc_position: null, person_id: 2 }
   ];
 
   for (const huuto of huudot) {
@@ -325,7 +323,6 @@ async function populateSpeeches(client) {
       person_id: 1
     },
     {
-      // person_id left NULL on purpose: exercises the name-based fallback.
       timestamp: '12:00:00',
       firstname: 'Anna',
       lastname: 'Korhonen',
@@ -333,7 +330,7 @@ async function populateSpeeches(client) {
       date: '2021-04-01',
       ptk_num: 20,
       government_id: 1,
-      person_id: null
+      person_id: 1
     }
   ];
 

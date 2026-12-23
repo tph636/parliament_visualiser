@@ -140,10 +140,9 @@ def main(args=None):
 
     # Precomputed counts keep the member list endpoint fast (the API serves
     # them straight from these columns instead of aggregating every request).
-    # Counts are matched by person_id where available, with a name-based
-    # fallback for historical rows that have no person_id. Roster rows are
-    # re-inserted with count 0 above, so the id-based pass sets the count and
-    # the fallback pass adds the name-matched remainder.
+    # Counts are matched by person_id only; rows without one are not
+    # counted. Roster rows are re-inserted with count 0 above, so these
+    # passes set the counts.
     cursor.execute(
         """
         UPDATE government_members gm
@@ -162,22 +161,6 @@ def main(args=None):
     cursor.execute(
         """
         UPDATE government_members gm
-        SET valihuuto_count = gm.valihuuto_count + COALESCE(sub.n, 0)
-        FROM (
-            SELECT government_id, firstname, lastname,
-                   COUNT(DISTINCT valihuuto) AS n
-            FROM valihuudot
-            WHERE person_id IS NULL
-            GROUP BY government_id, firstname, lastname
-        ) sub
-        WHERE sub.government_id = gm.government_id
-          AND sub.firstname = gm.firstname
-          AND sub.lastname = gm.lastname
-    """
-    )
-    cursor.execute(
-        """
-        UPDATE government_members gm
         SET speech_count = COALESCE(sub.n, 0)
         FROM (
             SELECT government_id, person_id,
@@ -188,22 +171,6 @@ def main(args=None):
         ) sub
         WHERE sub.government_id = gm.government_id
           AND sub.person_id = gm.person_id
-    """
-    )
-    cursor.execute(
-        """
-        UPDATE government_members gm
-        SET speech_count = gm.speech_count + COALESCE(sub.n, 0)
-        FROM (
-            SELECT government_id, firstname, lastname,
-                   COUNT(*) AS n
-            FROM speeches
-            WHERE person_id IS NULL
-            GROUP BY government_id, firstname, lastname
-        ) sub
-        WHERE sub.government_id = gm.government_id
-          AND sub.firstname = gm.firstname
-          AND sub.lastname = gm.lastname
     """
     )
 

@@ -60,8 +60,8 @@ No API key is required. OpenAPI spec: `https://api.eduskunta.fi/openapi.json`.
   is filled from `puhuja.henkilonro`; `valihuudot.person_id` is resolved
   best-effort from the bracket name (unique names only). Rows without
   `person_id` (no `henkilonro` in the API, ambiguous shouter names) are
-  joined by name as a fallback (backend and the
-  roster count queries both do id-first, name-fallback). Välihuudot have no
+  excluded from member and party statistics — all joins and count queries
+  are person_id-only. Välihuudot have no
   entity of their own: they are `[...]` brackets inline in the speech texts,
   extracted with the name-pattern regex and linked to the speech by
   construction (`speech_id` known, `doc_position` = bracket offset in the
@@ -137,9 +137,9 @@ a page or component: read it with `governmentQuery(request)` /
 - Endpoints accept `?government=` and default to the current government;
   unknown slug → 404 JSON.
 - Member counts come from `government_members`; keep queries fast.
-- Member joins use `person_id` where present, with a name-based fallback for
-  rows where the API provided no `person_id` (speaker without `henkilonro`,
-  ambiguous huudo shouter names).
+- Member joins and count queries are `person_id`-only; rows without
+  `person_id` (speaker without `henkilonro`, ambiguous huudo shouter names)
+  are excluded from member and party statistics.
 - Tests: `npm test` in `backend/` (Jest + testcontainers, requires a working
   Docker daemon; each suite starts its own postgres:16 container). CI runs them
   on push (`.github/workflows/testing.yml`). `tests/setup.js` defines the test

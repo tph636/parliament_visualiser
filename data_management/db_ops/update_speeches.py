@@ -80,7 +80,7 @@ def create_tables(cursor):
 
     person_id links rows to member_of_parliament. It is NULL when the API
     provides no henkilonro for a speaker or a huudo's shouter name is
-    ambiguous — the backend falls back to the name join for those rows.
+    ambiguous; such rows are excluded from member/party statistics.
     """
     cursor.execute(
         """

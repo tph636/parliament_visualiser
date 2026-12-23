@@ -15,12 +15,7 @@ partyRouter.get('/valihuudot', async (request, response) => {
       FROM government_members gm
       LEFT JOIN valihuudot v
         ON v.government_id = gm.government_id
-       AND (
-            v.person_id = gm.person_id
-            OR (v.person_id IS NULL
-                AND v.firstname = gm.firstname
-                AND v.lastname = gm.lastname)
-           )
+       AND v.person_id = gm.person_id
       WHERE gm.government_id = $1
       GROUP BY gm.party, gm.party_color
       ORDER BY total_valihuudot DESC;
@@ -55,20 +50,10 @@ partyRouter.get('/valihuudot-matrix', async (request, response) => {
         ON s.id = v.speech_id
       JOIN government_members shouter
         ON shouter.government_id = $1
-       AND (
-            v.person_id = shouter.person_id
-            OR (v.person_id IS NULL
-                AND shouter.firstname = v.firstname
-                AND shouter.lastname = v.lastname)
-           )
+       AND v.person_id = shouter.person_id
       JOIN government_members target
         ON target.government_id = $1
-       AND (
-            s.person_id = target.person_id
-            OR (s.person_id IS NULL
-                AND target.firstname = s.firstname
-                AND target.lastname = s.lastname)
-           )
+       AND s.person_id = target.person_id
       WHERE v.government_id = $1
       GROUP BY shouter.party, shouter.party_color, target.party, target.party_color
       ORDER BY count DESC;
@@ -98,12 +83,7 @@ partyRouter.get('/speeches', async (request, response) => {
       FROM government_members gm
       LEFT JOIN speeches s
         ON s.government_id = gm.government_id
-       AND (
-            s.person_id = gm.person_id
-            OR (s.person_id IS NULL
-                AND s.firstname = gm.firstname
-                AND s.lastname = gm.lastname)
-           )
+       AND s.person_id = gm.person_id
       WHERE gm.government_id = $1
       GROUP BY gm.party, gm.party_color
       ORDER BY total_speeches DESC;

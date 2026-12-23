@@ -31,21 +31,11 @@ valihuutoRouter.get('/:person_id/:page', async (request, response) => {
           TO_CHAR(s.date, 'DD.MM.YYYY') AS speech_date_formatted
         FROM
           valihuudot v
-        INNER JOIN
-          government_members gm
-        ON
-          gm.government_id = $2
-          AND gm.person_id = $1
-          AND (
-               v.person_id = gm.person_id
-               OR (v.person_id IS NULL
-                   AND gm.firstname = v.firstname
-                   AND gm.lastname = v.lastname)
-              )
         LEFT JOIN speeches s
           ON s.id = v.speech_id
         WHERE
           v.government_id = $2
+          AND v.person_id = $1
         ORDER BY
           v.date DESC, v.huuto_num ASC
         LIMIT $3 OFFSET $4
@@ -53,16 +43,8 @@ valihuutoRouter.get('/:person_id/:page', async (request, response) => {
       fetchFirst(`
         SELECT COUNT(*) AS total
         FROM valihuudot v
-        INNER JOIN government_members gm
-        ON gm.government_id = $2
-          AND gm.person_id = $1
-          AND (
-               v.person_id = gm.person_id
-               OR (v.person_id IS NULL
-                   AND gm.firstname = v.firstname
-                   AND gm.lastname = v.lastname)
-              )
         WHERE v.government_id = $2
+          AND v.person_id = $1
       `, [person_id, government.id])
     ]);
 
