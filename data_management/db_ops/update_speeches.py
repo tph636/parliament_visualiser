@@ -3,12 +3,12 @@
 api.eduskunta.fi exposes plenary sessions as structured puheenvuoro (speech)
 entities — speaker (with person id), timestamp, full text, session and year —
 so no PDF parsing is needed anymore. Välihuudot (interjections) have no entity
-of their own: they appear as [...] brackets inline in the record text. This
-module fetches each unprocessed session's speeches plus the session record's
-full text, extracts the brackets, and links each välihuuto to the speech whose
-text contains the same bracket (speech_id is known by construction; brackets
-found in the record but in no speech text are kept with speech_id NULL, as
-before). All of it happens in one pass per session.
+of their own: they appear as [...] brackets inline in the speech texts. This
+module fetches each unprocessed session's speeches, extracts the brackets
+from the speech texts, and links each välihuuto to the speech whose text
+contains the same bracket (speech_id is known by construction; doc_position
+is the bracket's offset in the speech text). Huudot shouted outside any
+speech are not captured. All of it happens in one pass per session.
 
 Bookkeeping lives in processed_documents, keyed by the synthetic filename
 PTK-<num>+<year>-vp.pdf (the same keys the retired PDF pipeline used, so
@@ -21,7 +21,6 @@ configured government years.
 import datetime
 import re
 import time
-import urllib.parse
 
 import requests
 
@@ -216,18 +215,6 @@ def fetch_speeches(ptk_num, ptk_year):
     return speeches
 
 
-def fetch_record_fulltext(tunnus):
-    """The session record's full text (carries välihuudot shouted outside
-    any speech, which the structured speeches do not include)."""
-    url = f"{API_BASE}/asiakirjat/eduskuntatunnus/{urllib.parse.quote(tunnus, safe='')}"
-    response = requests.get(url, timeout=120)
-    response.raise_for_status()
-    for doc in response.json().get("asiakirjat", []):
-        if doc.get("asiakirjatyyppikoodi") == "PTK":
-            return doc.get("fullText") or "", tunnus
-    return "", tunnus
-
-
 def clean_bracket(bracket):
     """Normalize a bracket's inner text the same way on both sides of the
     linking comparison (hyphenated line breaks, newlines, whitespace)."""
@@ -273,18 +260,14 @@ def years_to_list(cursor):
     return sorted(y for y in years if y in configured)
 
 
-def process_session(cursor, ptk_num, ptk_year, filename, session_date, tunnus, name_map):
+def process_session(cursor, ptk_num, ptk_year, filename, session_date, name_map):
     """Fetch and store one session: speeches, välihuudot, and their links.
 
     Välihuudot are extracted from the structured speech texts (a bracket inside
     a speech's text interrupted that speech, so speech_id is known by
     construction and doc_position is the bracket's offset in the speech text).
-    When the session's record full text is available (newer sessions), brackets
-    found there but in no speech text are kept too, with speech_id NULL —
-    huudot shouted outside any speech, as in the PDF era.
     """
     speeches = fetch_speeches(ptk_num, ptk_year)
-    fulltext, _ = fetch_record_fulltext(tunnus)
 
     government = resolve_government(session_date) if session_date else None
     government_id = None
@@ -298,7 +281,6 @@ def process_session(cursor, ptk_num, ptk_year, filename, session_date, tunnus, n
     huuto_counts = {}
     speech_count = 0
     huuto_count = 0
-    seen_brackets = set()
 
     def insert_huuto(firstname, lastname, sentence, speech_id, position):
         nonlocal huuto_count
@@ -359,19 +341,9 @@ def process_session(cursor, ptk_num, ptk_year, filename, session_date, tunnus, n
         )
         speech_id = cursor.fetchone()[0]
         speech_count += 1
-        for cleaned, position, speakers in extract_huudot(content):
-            seen_brackets.add(cleaned)
+        for _cleaned, position, speakers in extract_huudot(content):
             for ef, el, sentence in speakers:
                 insert_huuto(ef, el, sentence, speech_id, position)
-
-    # Record-text brackets not inside any speech: shouted outside speeches.
-    # Older sessions have no record full text in the API; then this adds nothing.
-    if fulltext:
-        for cleaned, position, speakers in extract_huudot(fulltext):
-            if cleaned in seen_brackets:
-                continue
-            for ef, el, sentence in speakers:
-                insert_huuto(ef, el, sentence, None, position)
 
     mark_session_processed(cursor, filename)
     print(f"  {speech_count} speeches, {huuto_count} välihuudot")
@@ -391,11 +363,10 @@ def main(args=None):
         for ptk_num, ptk_year, filename, session_date in list_sessions(year):
             if session_is_processed(cursor, filename):
                 continue
-            tunnus = f"PTK {ptk_num}/{ptk_year} vp"
             print(f"Processing: {filename}")
             try:
                 speech_count = process_session(
-                    cursor, ptk_num, ptk_year, filename, session_date, tunnus, name_map
+                    cursor, ptk_num, ptk_year, filename, session_date, name_map
                 )
                 # A recent session with no speeches yet may simply not be
                 # indexed; roll back so the next run retries it. Older
