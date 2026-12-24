@@ -15,6 +15,11 @@ read -p "Enter production database username: " PROD_DB_USER
 read -s -p "Enter production database password: " PROD_DB_PASSWORD
 echo ""
 
+# Shared secret between the backend and the data pipeline for cache
+# invalidation (the pipeline calls POST /api/cache/clear after updates)
+DEV_CACHE_TOKEN=$(openssl rand -hex 32)
+PROD_CACHE_TOKEN=$(openssl rand -hex 32)
+
 # Default values for dev
 DEV_VALUES=(
   "BACKEND_PORT=3000"
@@ -28,6 +33,7 @@ DEV_VALUES=(
   "POSTGRES_PORT=5432"
   "VITE_BACKEND_API_URL=http://localhost:3000"
   "INTERNAL_BACKEND_API_URL=http://backend:3000"
+  "CACHE_INVALIDATION_TOKEN=$DEV_CACHE_TOKEN"
 )
 
 # Default values for prod
@@ -43,6 +49,7 @@ PROD_VALUES=(
   "POSTGRES_PORT=5432"
   "VITE_BACKEND_API_URL="
   "INTERNAL_BACKEND_API_URL=http://backend:3000"
+  "CACHE_INVALIDATION_TOKEN=$PROD_CACHE_TOKEN"
 )
 
 generate_env_file() {

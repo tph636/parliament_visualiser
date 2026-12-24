@@ -10,7 +10,8 @@ speeches (puheenvuorot) and interjections (välihuudot), organized by government
 
 ## Architecture
 
-Four services (see `compose.dev.yaml` / `compose.prod.yaml`):
+Four services (see `compose.dev.yaml` / `compose.prod.yaml`; `nginx` is
+production only):
 
 | Service | Stack | Notes |
 |---|---|---|
@@ -26,7 +27,7 @@ archive; nothing mounts or reads it anymore.
 ## Running
 
 ```bash
-./generate-template-envs.sh                    # prompts for DB credentials, writes env/*.env
+./generate-template-envs.sh                    # prompts for DB credentials, writes env/*.env (incl. a shared cache-invalidation token)
 docker compose -f compose.dev.yaml up --build -d   # development (vite dev server, HMR)
 docker compose -f compose.prod.yaml up --build -d   # production (static build behind nginx)
 docker logs -f parliament_visualiser-data_management-1   # follow initial download
@@ -136,6 +137,22 @@ a page or component: read it with `governmentQuery(request)` /
 
 - Endpoints accept `?government=` and default to the current government;
   unknown slug → 404 JSON.
+- **Response cache** — `utils/cache.js` keeps an in-memory cache of GET
+  `/api` responses, keyed by full URL (so `?government=` variants are
+  separate entries; responses carry an `X-Cache: HIT/MISS` header). Speech
+  search (`/api/speeches`) is excluded — queries are arbitrary and
+  user-specific. Only successful JSON responses are cached; the store is
+  capped at 500 entries (oldest evicted). The data pipeline invalidates the
+  cache after each update run via `POST /api/cache/clear` (header
+  `x-cache-token` must match `CACHE_INVALIDATION_TOKEN` — nginx exposes
+  `/api/` publicly in production, hence the token), called from
+  `data_management/scripts/invalidate_cache.py` at the end of
+  `daily_update.sh`, `weekly_update.sh` and the entrypoint init. The call is
+  best-effort: it never fails the update. `CACHE_INVALIDATION_TOKEN` must be
+  identical in the backend and datamanagement env files, and
+  `INTERNAL_BACKEND_API_URL` must be set in the datamanagement env file
+  (`generate-template-envs.sh` generates a shared random token; existing
+  deployments must add both variables to their `env/*.env` files manually).
 - Member counts come from `government_members`; keep queries fast.
 - Member joins and count queries are `person_id`-only; rows without
   `person_id` (speaker without `henkilonro`, ambiguous huudo shouter names)
@@ -161,10 +178,32 @@ a page or component: read it with `governmentQuery(request)` /
 - Member `image` is always `null` (images are no longer fetched) — render the
   placeholder, not a broken image.
 
+## CI/CD
+
+`.github/workflows/ci.yml` (replaces the old testing.yml):
+
+- **Push/PR to `main`** — runs the backend tests (testcontainers: throwaway
+  postgres, never the production DB) and builds the three production images
+  (`docker build` only; no containers are started, so CI never fetches from
+  the open data API or populates a database).
+- **Manual deploy** — Actions tab → CI/CD → Run workflow. The deploy job runs
+  only after tests and builds pass, SSHes to the Hetzner VM, aborts if the
+  postgres volume is missing (a fresh data_management container would
+  otherwise backfill everything from the API), then `git pull --ff-only` +
+  `docker compose -f compose.prod.yaml up --build -d` and health-checks nginx.
+  Restarting data_management does not refetch: the entrypoint skips init when
+  the DB is already initialized.
+- Required GitHub secrets: `HETZNER_HOST`, `HETZNER_USER`, `HETZNER_SSH_KEY`
+  (optional `HETZNER_PORT`, default 22); optional variable `DEPLOY_PATH`
+  (default `/root/parliament_visualiser`). The VM needs the repo cloned at
+  DEPLOY_PATH (branch `main`, clean, `env/*.prod.env` present) and the
+  matching public key in the SSH user's `authorized_keys`.
+
 ## Conventions
 
-- UI copy is Finnish. Keep the existing visual style (Inter, soft violet
-  palette, card components); the sidebar menu is 240px wide.
+- UI copy is Finnish. Keep the existing visual style (Inter, warm neutral
+  grays — `#dcdad6`/`#e9e7e3` surfaces, white cards, dark purple header
+  `rgb(55,49,81)`); the sidebar menu is 240px wide.
 - Commit messages are short, in English, no co-author signatures. Never push.
 - Never read, print or commit the files in `env/` (credentials). They are
   gitignored.

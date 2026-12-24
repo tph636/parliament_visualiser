@@ -4,14 +4,17 @@ const cors = require('cors');
 const app = express();
 
 const middleware = require('./utils/middleware');
+const { cacheMiddleware } = require('./utils/cache');
 
 app.use(cors());
 app.use(require('compression')());
 app.use(middleware.apiCacheControl);
 
 app.use(middleware.requestLogger);
+app.use(cacheMiddleware);
 
 // Routers
+const cacheRouter = require('./controllers/cache');
 const memberOfParliamentRouter = require('./controllers/memberofparliament');
 const valihuutoRouter = require('./controllers/valihuuto');
 const partyRouter = require('./controllers/party');
@@ -19,6 +22,7 @@ const speechRouter = require('./controllers/speech');
 const governmentRouter = require('./controllers/government');
 const seatingPlanRouter = require('./controllers/seatingplan');
 
+app.use('/api/cache', cacheRouter);
 app.use('/api/member_of_parliament', memberOfParliamentRouter);
 app.use('/api/valihuudot', valihuutoRouter);
 app.use('/api/party', partyRouter);

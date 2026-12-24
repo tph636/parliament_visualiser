@@ -6,7 +6,7 @@ echo "Waiting for postgres to start..."
 sleep 10
 
 # Prepare the environment for cron jobs (cron does not inherit the container env)
-python -c 'import os, shlex; print("\n".join(f"export {k}={shlex.quote(v)}" for k, v in os.environ.items() if k.startswith("POSTGRES_") or k in ("ENVIRONMENT",)))' > /app/cron.env
+python -c 'import os, shlex; print("\n".join(f"export {k}={shlex.quote(v)}" for k, v in os.environ.items() if k.startswith("POSTGRES_") or k in ("ENVIRONMENT", "CACHE_INVALIDATION_TOKEN", "INTERNAL_BACKEND_API_URL")))' > /app/cron.env
 chmod 600 /app/cron.env
 
 NEED_INIT=0
@@ -35,6 +35,11 @@ if [ "$NEED_INIT" = "1" ]; then
     if [ "$UPDATE_FAILED" = "1" ]; then
         echo "!!! Some initialization steps failed; the daily cron will retry them."
     fi
+
+    # Data changed: drop the backend's in-memory cache (best-effort; the
+    # backend may not be up yet on a first start, which is fine — its cache
+    # is empty then anyway)
+    python /app/scripts/invalidate_cache.py
 
     echo "Finished initialization."
 else

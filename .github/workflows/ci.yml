@@ -1,0 +1,97 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: # manual deploy: Actions tab -> CI/CD -> Run workflow
+
+# Serialize runs so two deploys never race on the VM
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      # Testcontainers spins up a throwaway postgres — the production
+      # database and the open data API are never touched.
+      - name: Run backend tests
+        working-directory: ./backend
+        run: npm test
+
+  build:
+    name: Build images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # docker build only — no containers are started, so nothing fetches
+      # from the open data API or populates a database.
+      - name: Backend image
+        run: docker build --target production -t parliament-backend:ci ./backend
+
+      - name: Frontend image
+        run: docker build --target production --build-arg VITE_BACKEND_API_URL= -t parliament-frontend:ci ./frontend
+
+      - name: Data management image
+        run: docker build --target production -t parliament-data-management:ci ./data_management
+
+  deploy:
+    name: Deploy to Hetzner VM
+    needs: [test, build]
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Git pull, rebuild, restart and health-check on the VM
+        env:
+          SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
+          SSH_HOST: ${{ secrets.HETZNER_HOST }}
+          SSH_USER: ${{ secrets.HETZNER_USER }}
+          SSH_PORT: ${{ secrets.HETZNER_PORT || '22' }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/root/parliament_visualiser' }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' -- "$DEPLOY_PATH" <<'REMOTE'
+          set -euo pipefail
+          cd "$1"
+          # Refuse to deploy when the postgres volume is missing: a fresh
+          # data_management container would backfill everything from the
+          # open data API (over an hour of requests).
+          project=$(basename "$PWD" | tr '[:upper:]-' '[:lower:]_')
+          if ! docker volume inspect "${project}_postgres_data" > /dev/null 2>&1; then
+            echo "postgres volume ${project}_postgres_data not found - aborting deploy" >&2
+            exit 1
+          fi
+          git pull --ff-only
+          docker compose -f compose.prod.yaml up --build -d
+          # Wait until nginx serves the API and the frontend again
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost/api/governments > /dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          curl -sf http://localhost/api/governments > /dev/null
+          curl -sf http://localhost/ > /dev/null
+          echo "Deploy finished and healthy"
+          REMOTE

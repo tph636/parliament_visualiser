@@ -22,5 +22,8 @@ update_step update_seating_plan
 update_step update_speeches
 update_step update_government_members
 
+# Data changed: drop the backend's in-memory cache (best-effort, never fails)
+python /app/scripts/invalidate_cache.py
+
 echo "=== Daily update finished: $(date -Is) ==="
 exit $UPDATE_FAILED
